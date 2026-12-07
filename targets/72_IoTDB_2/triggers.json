@@ -1,0 +1,17 @@
+{
+  "_comment": "72_IoTDB_2 (IoTDB 0.12.1, IOTDB-1574): one trigger = insert one point into the session's own storage group, wait 2 s, select exactly that point (reads the unsealed TsFile: UnClosedTsFileReader, reference decreased with isClosed=true at the end of the query), flush. The survey used the CLI for the three statements; the Session client sends the same statements.",
+  "triggers": [
+    {
+      "id": "leak_unsealed_query",
+      "group": "leak",
+      "adapter": "sidecar_java",
+      "timeout_s": 60,
+      "events_per_trigger": 1,
+      "spec": {
+        "driver": "IotdbDriver",
+        "cp": ["base/apache-iotdb-0.12.1-server-bin/lib/*.jar"],
+        "args": [2000]
+      }
+    }
+  ]
+}

@@ -1,0 +1,2 @@
+Upstream fix of ARTEMIS-739: apache/activemq-artemis pull request 806, commit 60fc979949 (https://github.com/apache/activemq-artemis/pull/806.patch, downloaded 2026-12-07).
+fix.patch = the LargeServerMessageImpl.java hunk only (DeadLetterAddressTest dropped). Applies to 1.4.0.

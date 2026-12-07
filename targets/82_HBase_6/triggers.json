@@ -1,0 +1,17 @@
+{
+  "_comment": "82_HBase_6 (HBase 2.3.6, HBASE-26533): one trigger = put a 2 KB row, flush, Get on row LEAK (the coprocessor LeakObs opens an InternalScan with checkOnlyMemStore(), so every StoreFileScanner is skipped unclosed), major compaction and wait for it; the compacted-away store files keep their reader reference and stay open and unarchived. The HBase client lives in a sidecar JVM per session (own table per session).",
+  "triggers": [
+    {
+      "id": "leak_get_compact",
+      "group": "leak",
+      "adapter": "sidecar_java",
+      "timeout_s": 90,
+      "events_per_trigger": 1,
+      "spec": {
+        "driver": "HBaseDriver",
+        "cp": ["base/hbase-2.3.6/lib/*.jar", "base/hbase-2.3.6/lib/client-facing-thirdparty/*.jar"],
+        "args": []
+      }
+    }
+  ]
+}

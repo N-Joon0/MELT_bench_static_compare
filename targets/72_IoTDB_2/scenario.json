@@ -1,0 +1,11 @@
+{
+  "name": "72_IoTDB_2",
+  "issue_id": "IOTDB-1574 (IoTDB 0.12.1, fixed 0.12.2)",
+  "port": 6667,
+  "health": {"kind": "tcp", "port": 6667},
+  "boot_script": "boot.sh",
+  "process_match": ["org.apache.iotdb.db.service.IoTDB"],
+  "triggers_file": "triggers.json",
+  "boot_timeout": 240,
+  "check_wait": 90
+}

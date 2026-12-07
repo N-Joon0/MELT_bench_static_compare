@@ -1,0 +1,5 @@
+{"_comment": "18_Hadoop_3 (HADOOP-2098): one trigger = one `hadoop jar hadoop-0.15.3-examples.jar wordcount` over an empty input directory (zero map tasks), run by the client JVM of the PRISTINE tree inside the target container. Each job leaves its job history writer (and the job conf FileOutputStream) open in the JobTracker.",
+ "triggers": [
+  {"id": "leak_zero_map_job", "group": "leak", "adapter": "exec", "timeout_s": 120, "events_per_trigger": 1,
+   "spec": {"cmd": ["bash", "/scenario/trigger.sh", "{unique}"]}}
+]}

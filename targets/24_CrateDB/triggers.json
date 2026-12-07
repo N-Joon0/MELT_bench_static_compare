@@ -1,0 +1,5 @@
+{"_comment": "24_CrateDB: one trigger = POST /_sql `select os from sys.nodes`; the os probe walks the cgroup tree and leaves 4 directory fds open. The probe result is cached for 1 s, so a trigger counts only when it starts at least 1 s after the previous one (min_interval_s, per session; use ONE session).",
+ "triggers": [
+  {"id": "leak_os_probe", "group": "leak", "adapter": "http", "method": "POST", "endpoint": "/_sql", "headers": {"Content-Type": "application/json"},
+   "body": "{\"stmt\":\"select os from sys.nodes\"}", "min_interval_s": 1.1, "events_per_trigger": 1}
+]}

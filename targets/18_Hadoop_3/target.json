@@ -1,0 +1,10 @@
+{
+  "num": 18,
+  "name": "18_Hadoop_3",
+  "lead_id": "R03-19",
+  "project": "Apache Hadoop (MapReduce JobTracker)",
+  "batch": 1,
+  "jdk": "11",
+  "resource_class_final": "file",
+  "gc_reclaim": "불가"
+}

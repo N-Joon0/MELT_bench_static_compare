@@ -1,0 +1,10 @@
+{
+  "num": 24,
+  "name": "24_CrateDB",
+  "lead_id": "R04-40",
+  "project": "CrateDB (server, vendored Elasticsearch OsProbe)",
+  "batch": 1,
+  "jdk": "21",
+  "resource_class_final": "directory",
+  "gc_reclaim": "불가"
+}

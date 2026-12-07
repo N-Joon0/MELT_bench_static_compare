@@ -1,0 +1,10 @@
+{
+  "num": 72,
+  "name": "72_IoTDB_2",
+  "lead_id": "R14-23",
+  "project": "Apache IoTDB (server, query file manager)",
+  "batch": 1,
+  "jdk": "11",
+  "resource_class_final": "file",
+  "gc_reclaim": "불가"
+}

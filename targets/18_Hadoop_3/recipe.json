@@ -1,0 +1,28 @@
+{
+ "num": 18,
+ "name": "18_Hadoop_3",
+ "issue": "HADOOP-2098",
+ "jdk": "11",
+ "resource_class": "file",
+ "melt_bench_commit": "8d37e4f",
+ "dist": {
+  "url": "https://archive.apache.org/dist/hadoop/core/hadoop-0.15.3/hadoop-0.15.3.tar.gz",
+  "alg": "md5",
+  "sha": "91dd8c912cb26bb54fcd97eb5fd7902e",
+  "dir": "hadoop-0.15.3"
+ },
+ "source": {
+  "in_dist": "src/java"
+ },
+ "leak_files": [
+  "src/java/org/apache/hadoop/mapred/JobHistory.java"
+ ],
+ "leak_fd_kind": "file",
+ "run": {
+  "sessions": 8,
+  "max_triggers": 1200,
+  "fd_limit": 1024,
+  "measure_cmdline_contains": null
+ },
+ "upstream_source_page": "https://github.com/apache/hadoop/tree/release-0.15.3"
+}

@@ -1,0 +1,18 @@
+# Allow-list: everything is ignored unless listed. Downloads, extracted servers, logs and results are large and never tracked.
+/*
+!/.gitignore
+!/README.md
+!/sc.py
+!/lib/
+!/image/
+!/docs/
+
+# Targets: only the released ones are listed (a new target is not published until it is added here)
+!/targets/
+/targets/*
+!/targets/7_Artemis_2/
+!/targets/18_Hadoop_3/
+!/targets/24_CrateDB/
+!/targets/25_Artemis_3/
+!/targets/72_IoTDB_2/
+!/targets/82_HBase_6/

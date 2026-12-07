@@ -1,0 +1,10 @@
+{
+  "num": 82,
+  "name": "82_HBase_6",
+  "lead_id": "R18-05",
+  "project": "Apache HBase (RegionServer, StoreScanner)",
+  "batch": 1,
+  "jdk": "11",
+  "resource_class_final": "file",
+  "gc_reclaim": "불가"
+}

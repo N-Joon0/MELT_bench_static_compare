@@ -1,0 +1,2 @@
+Upstream fix of IOTDB-1574: apache/iotdb commit 45f59521c6 (https://github.com/apache/iotdb/commit/45f59521c6.patch, downloaded 2026-12-07).
+fix.patch = the QueryFileManager.java hunk only (tests dropped). Applies to 0.12.1 with the patch tool.

@@ -1,0 +1,12 @@
+diff --git a/artemis-server/src/main/java/org/apache/activemq/artemis/core/persistence/impl/journal/LargeServerMessageImpl.java b/artemis-server/src/main/java/org/apache/activemq/artemis/core/persistence/impl/journal/LargeServerMessageImpl.java
+index 578db6b7050..fd7eeeb4f3c 100644
+--- a/artemis-server/src/main/java/org/apache/activemq/artemis/core/persistence/impl/journal/LargeServerMessageImpl.java
++++ b/artemis-server/src/main/java/org/apache/activemq/artemis/core/persistence/impl/journal/LargeServerMessageImpl.java
+@@ -320,6 +320,7 @@ else if (bytesRead == bufferBytes.length) {
+ 
+          if (!originallyOpen) {
+             file.close();
++            newMessage.getFile().close();
+          }
+ 
+          return newMessage;

@@ -1,0 +1,34 @@
+diff --git a/server/src/main/java/org/elasticsearch/monitor/os/OsProbe.java b/server/src/main/java/org/elasticsearch/monitor/os/OsProbe.java
+index 7ab8868c1c99..22d75e250389 100644
+--- a/server/src/main/java/org/elasticsearch/monitor/os/OsProbe.java
++++ b/server/src/main/java/org/elasticsearch/monitor/os/OsProbe.java
+@@ -34,6 +34,7 @@
+ import java.util.List;
+ import java.util.Map;
+ import java.util.function.Predicate;
++import java.util.stream.Stream;
+ 
+ import org.apache.logging.log4j.LogManager;
+ import org.apache.logging.log4j.Logger;
+@@ -481,13 +482,16 @@ CGroupHierarchy getCgroupHierarchy() throws IOException {
+         if (V1_FILES.stream().allMatch(fileExists)) {
+             return CGroupHierarchy.V1;
+         }
++        Path cgroupPath = Paths.get("/sys/fs/cgroup");
+         for (String v2Glob : V2_FILE_GLOBS) {
+             PathMatcher pathMatcher = FileSystems.getDefault().getPathMatcher(v2Glob);
+-            Iterator<Path> it = Files.walk(Paths.get("/sys/fs/cgroup")).iterator();
+-            while (it.hasNext()) {
+-                Path path = it.next();
+-                if (pathMatcher.matches(path)) {
+-                    return CGroupHierarchy.V2;
++            try (Stream<Path> walk = Files.walk(cgroupPath)) {
++                Iterator<Path> it = walk.iterator();
++                while (it.hasNext()) {
++                    Path path = it.next();
++                    if (pathMatcher.matches(path)) {
++                        return CGroupHierarchy.V2;
++                    }
+                 }
+             }
+         }

@@ -1,0 +1,14 @@
+diff --git a/src/java/org/apache/hadoop/mapred/JobInProgress.java b/src/java/org/apache/hadoop/mapred/JobInProgress.java
+--- a/src/java/org/apache/hadoop/mapred/JobInProgress.java	2026-12-07 04:19:46.367120099 +0000
++++ b/src/java/org/apache/hadoop/mapred/JobInProgress.java	2026-12-07 04:19:46.377925745 +0000
+@@ -255,6 +255,10 @@
+       // Special case because the Job is not queued
+       JobEndNotifier.registerNotification(this.getJobConf(), this.getStatus());
+ 
++      // HADOOP-2098: log start and finish so that the job history writer is closed
++      JobHistory.JobInfo.logStarted(profile.getJobId(), System.currentTimeMillis(), numMapTasks, numReduceTasks);
++      JobHistory.JobInfo.logFinished(this.status.getJobId(), finishTime, 0, 0, 0, 0);
++
+       return;
+     }
+ 

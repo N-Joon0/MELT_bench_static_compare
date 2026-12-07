@@ -1,0 +1,13 @@
+diff --git a/server/src/main/java/org/apache/iotdb/db/query/control/QueryFileManager.java b/server/src/main/java/org/apache/iotdb/db/query/control/QueryFileManager.java
+index bdcfb06d604bc..d75bbe3e830f3 100644
+--- a/server/src/main/java/org/apache/iotdb/db/query/control/QueryFileManager.java
++++ b/server/src/main/java/org/apache/iotdb/db/query/control/QueryFileManager.java
+@@ -102,7 +102,7 @@ void removeUsedFilesForQuery(long queryId) {
+         queryId,
+         (k, v) -> {
+           for (TsFileResource tsFile : v) {
+-            FileReaderManager.getInstance().decreaseFileReaderReference(tsFile, true);
++            FileReaderManager.getInstance().decreaseFileReaderReference(tsFile, false);
+           }
+           return null;
+         });

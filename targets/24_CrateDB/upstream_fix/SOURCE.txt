@@ -1,0 +1,2 @@
+Upstream fix of crate/crate#13027: pull request 13029 (https://github.com/crate/crate/pull/13029.patch, downloaded 2026-12-07).
+fix.patch = the OsProbe.java hunk only (release-notes hunk dropped).

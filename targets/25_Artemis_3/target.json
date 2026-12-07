@@ -1,0 +1,10 @@
+{
+  "num": 25,
+  "name": "25_Artemis_3",
+  "lead_id": "R05-02",
+  "project": "Apache ActiveMQ Artemis (broker, AMQP)",
+  "batch": 1,
+  "jdk": "11",
+  "resource_class_final": "file",
+  "gc_reclaim": "불가"
+}

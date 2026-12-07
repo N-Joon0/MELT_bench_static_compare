@@ -1,0 +1,2 @@
+Upstream fix of HBASE-26533: apache/hbase commit 554580f966 (https://github.com/apache/hbase/commit/554580f966.patch, downloaded 2026-12-07).
+fix.patch = the StoreScanner.java hunk only (TestStoreScanner dropped). Applies to 2.3.6 with offset 12.

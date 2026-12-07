@@ -1,0 +1,2 @@
+Upstream fix of ARTEMIS-3467: apache/activemq-artemis commit 9ed12b53d6 (https://github.com/apache/activemq-artemis/commit/9ed12b53d6.patch, downloaded 2026-12-07).
+fix.patch = the ProtonAbstractReceiver.java hunk only (LargeMessageTest dropped). Applies to 2.18.0.

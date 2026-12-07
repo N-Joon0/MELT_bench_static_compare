@@ -1,0 +1,30 @@
+{
+ "num": 24,
+ "name": "24_CrateDB",
+ "issue": "crate/crate#13027 (PR 13029)",
+ "jdk": "21",
+ "resource_class": "directory",
+ "melt_bench_commit": "8d37e4f",
+ "dist": {
+  "url": "https://cdn.crate.io/downloads/releases/cratedb/x64_linux/crate-5.0.1.tar.gz",
+  "alg": "sha512",
+  "sha": "d82351e82de6361cb18bd0b11611d2b2b7e51700af38fd15a31b832203a5e26584a66aa8fc3a8e1509f2577c7845ee6312b439deaca603ba26127ccf5270a614",
+  "dir": "crate-5.0.1"
+ },
+ "source": {
+  "url": "https://github.com/crate/crate/archive/refs/tags/5.0.1.tar.gz",
+  "checksum_alg": null,
+  "checksum_url_suffix": null
+ },
+ "leak_files": [
+  "server/src/main/java/org/elasticsearch/monitor/os/OsProbe.java"
+ ],
+ "leak_fd_kind": "directory",
+ "run": {
+  "sessions": 1,
+  "max_triggers": 1200,
+  "fd_limit": 1024,
+  "measure_cmdline_contains": null
+ },
+ "upstream_source_page": "https://github.com/crate/crate/tree/5.0.1"
+}

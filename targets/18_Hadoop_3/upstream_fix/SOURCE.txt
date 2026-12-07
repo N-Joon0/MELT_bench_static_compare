@@ -1,0 +1,2 @@
+Hand port (not a downloaded diff) of HADOOP-2098, written 2026-12-07 from the survey note: release-0.16.0 JobInProgress.initTasks calls JobHistory.JobInfo.logStarted / logFinished in the numMapTasks == 0 early return;
+0.15.3 has neither, so the job history writer opened at submit time is never closed. fix.patch adds exactly those two calls (logFinished with 0 maps, 0 reduces, 0 failed).

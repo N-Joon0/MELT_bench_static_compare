@@ -1,0 +1,12 @@
+diff --git a/artemis-protocols/artemis-amqp-protocol/src/main/java/org/apache/activemq/artemis/protocol/amqp/proton/ProtonAbstractReceiver.java b/artemis-protocols/artemis-amqp-protocol/src/main/java/org/apache/activemq/artemis/protocol/amqp/proton/ProtonAbstractReceiver.java
+index e0146c074c1d..4a5675cd5ab9 100644
+--- a/artemis-protocols/artemis-amqp-protocol/src/main/java/org/apache/activemq/artemis/protocol/amqp/proton/ProtonAbstractReceiver.java
++++ b/artemis-protocols/artemis-amqp-protocol/src/main/java/org/apache/activemq/artemis/protocol/amqp/proton/ProtonAbstractReceiver.java
+@@ -252,6 +252,7 @@ public void onMessage(Delivery delivery) throws ActiveMQAMQPException {
+             currentLargeMessage.addBytes(receiver.recv());
+             receiver.advance();
+             message = currentLargeMessage;
++            currentLargeMessage.releaseResources(true, true);
+             currentLargeMessage = null;
+          } else {
+             ReadableBuffer data = receiver.recv();

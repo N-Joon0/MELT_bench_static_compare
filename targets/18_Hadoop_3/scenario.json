@@ -1,0 +1,11 @@
+{
+  "name": "18_Hadoop_3",
+  "issue_id": "HADOOP-2098 (Hadoop 0.15.3, JobHistory: the job log writer of a job without map tasks is never closed)",
+  "port": 9001,
+  "health": {"kind": "tcp", "port": 9001},
+  "boot_script": "boot.sh",
+  "process_match": ["org.apache.hadoop.mapred.JobTracker"],
+  "triggers_file": "triggers.json",
+  "boot_timeout": 180,
+  "check_wait": 60
+}

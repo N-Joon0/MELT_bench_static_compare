@@ -1,0 +1,11 @@
+{
+  "name": "7_Artemis_2",
+  "issue_id": "ARTEMIS-739 (Artemis 1.4.0, fixed 1.5.0)",
+  "port": 61616,
+  "health": {"kind": "tcp", "port": 61616},
+  "boot_script": "boot.sh",
+  "process_match": ["org.apache.activemq.artemis.boot.Artemis"],
+  "triggers_file": "triggers.json",
+  "boot_timeout": 180,
+  "check_wait": 60
+}

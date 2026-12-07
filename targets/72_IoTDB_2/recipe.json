@@ -1,0 +1,31 @@
+{
+ "num": 72,
+ "name": "72_IoTDB_2",
+ "issue": "IOTDB-1574",
+ "jdk": "11",
+ "resource_class": "file",
+ "melt_bench_commit": "8d37e4f",
+ "dist": {
+  "url": "https://archive.apache.org/dist/iotdb/0.12.1/apache-iotdb-0.12.1-server-bin.zip",
+  "alg": "sha512",
+  "sha": "1f34264f0f60e98358b70dac80ece162ba9b7e0cc22d98f893c3d3677eca7da166628324de46d188cc8df7c57bc491026987d442fe27fd818d89d5360b639c32",
+  "dir": "apache-iotdb-0.12.1-server-bin"
+ },
+ "source": {
+  "url": "https://archive.apache.org/dist/iotdb/0.12.1/apache-iotdb-0.12.1-source-release.zip",
+  "checksum_alg": "sha512",
+  "checksum_url_suffix": ".sha512"
+ },
+ "leak_files": [
+  "server/src/main/java/org/apache/iotdb/db/query/control/FileReaderManager.java",
+  "server/src/main/java/org/apache/iotdb/db/query/control/QueryFileManager.java"
+ ],
+ "leak_fd_kind": "file",
+ "run": {
+  "sessions": 8,
+  "max_triggers": 1800,
+  "fd_limit": 1024,
+  "measure_cmdline_contains": null
+ },
+ "upstream_source_page": "https://github.com/apache/iotdb/tree/v0.12.1 (source archive apache-iotdb-0.12.1-source-release.zip holds the same files)"
+}

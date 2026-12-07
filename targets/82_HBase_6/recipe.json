@@ -1,0 +1,35 @@
+{
+ "num": 82,
+ "name": "82_HBase_6",
+ "issue": "HBASE-26533",
+ "jdk": "11",
+ "resource_class": "file",
+ "melt_bench_commit": "8d37e4f",
+ "dist": {
+  "url": "https://archive.apache.org/dist/hbase/2.3.6/hbase-2.3.6-bin.tar.gz",
+  "alg": "sha512",
+  "sha": "dd508c16ed3faf8ab0f8a0c4b4d2d50247bd33a73359406d99e6ef5982a0bf22b577589bbc42d615fa0396332752db2578523357943d2465b6ec959cc353e0db",
+  "dir": "hbase-2.3.6"
+ },
+ "source": {
+  "url": "https://archive.apache.org/dist/hbase/2.3.6/hbase-2.3.6-src.tar.gz",
+  "checksum_alg": "sha512",
+  "checksum_url_suffix": ".sha512"
+ },
+ "leak_files": [
+  "hbase-server/src/main/java/org/apache/hadoop/hbase/regionserver/StoreScanner.java"
+ ],
+ "leak_fd_kind": "file",
+ "run": {
+  "sessions": 8,
+  "max_triggers": 900,
+  "fd_limit": 1024,
+  "measure_cmdline_contains": null
+ },
+ "upstream_source_page": "https://github.com/apache/hbase/tree/rel/2.3.6",
+ "docker": {
+  "add_host": [
+   "82-HBase-6-base:127.0.0.1"
+  ]
+ }
+}

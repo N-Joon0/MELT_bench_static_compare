@@ -1,0 +1,21 @@
+{
+ "triggers": [
+  {
+   "id": "leak_dlq_large",
+   "group": "leak",
+   "adapter": "sidecar_java",
+   "timeout_s": 60,
+   "events_per_trigger": 1,
+   "spec": {
+    "driver": "DlqDriver",
+    "cp": [
+     "base/apache-artemis-1.4.0/lib/*.jar"
+    ],
+    "args": [
+     204800,
+     10
+    ]
+   }
+  }
+ ]
+}

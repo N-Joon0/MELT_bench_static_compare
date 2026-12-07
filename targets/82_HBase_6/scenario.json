@@ -1,0 +1,11 @@
+{
+  "name": "82_HBase_6",
+  "issue_id": "HBASE-26533 (HBase 2.3.6, fixed in 2.4.9 / 2.5; no 2.3.x release has the fix)",
+  "port": 16020,
+  "health": {"kind": "tcp", "port": 16010},
+  "boot_script": "boot.sh",
+  "process_match": ["org.apache.hadoop.hbase.master.HMaster"],
+  "triggers_file": "triggers.json",
+  "boot_timeout": 240,
+  "check_wait": 90
+}

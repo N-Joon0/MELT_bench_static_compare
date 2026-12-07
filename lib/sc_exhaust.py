@@ -1,0 +1,493 @@
+#!/usr/bin/env python3
+"""Exhaustion run inside the target container: send leak triggers to the booted server until it hits EMFILE (nofile limit) or --max-triggers is reached.
+Started by `sc.py exhaust` after boot.sh. Needs only python3 and the container's own JDK (no network, no docker CLI).
+
+  python3 -I /sc/sc_exhaust.py --run NAME [--max-triggers N] [--sessions S] [--fd-limit 1024] [--no-stop-on-emfile] [--max-seconds T]
+
+Trigger kinds (triggers.json "adapter"): http (urllib), exec (command run in this container), sidecar_java (a client JVM per session with the driver in /scenario/driver).
+Signals of EMFILE (all recorded, any one ends the run unless --no-stop-on-emfile):
+  fd       the measured server process has >= fd_limit - slack open fds
+  log      "Too many open files" / EMFILE appears in a new line of a log file under /logs or /work
+  note     the EMFILE-note file of a patched JDK (EMFILE_NOTE_FILE=/logs/notes/<run>/emfile_note.<pid>, optional) reports an event
+  died     the server process disappeared during the run (recorded, not counted as EMFILE by itself)
+Output in /logs/exhaust/<run>/: result.json (summary), fd_series.csv (time, triggers completed, fds of each measured process), failures.log (first failed triggers).
+Measured processes: command lines containing a scenario.json "process_match" string and (when recipe run.measure_cmdline_contains is set) that substring; command lines
+containing run.exclude_cmdline_contains (client instances of the pristine distribution) or this script or SidecarRunner are never measured.
+"""
+import argparse
+import csv
+import glob
+import hashlib
+import json
+import os
+import re
+import select
+import shlex
+import statistics
+import subprocess
+import sys
+import threading
+import time
+import urllib.error
+import urllib.parse
+import urllib.request
+
+SC_DIR = os.path.dirname(os.path.abspath(__file__))
+FD_SLACK = 3
+EMFILE_RE = re.compile(rb"Too many open files|EMFILE")
+
+
+# ------------------------------------------------------------------ process and fd measurement
+def cmdlines():
+    out = {}
+    for p in os.listdir("/proc"):
+        if p.isdigit():
+            try:
+                with open(f"/proc/{p}/cmdline", "rb") as f:
+                    out[int(p)] = f.read().replace(b"\0", b" ").decode("utf-8", "replace").strip()
+            except OSError:
+                pass
+    return out
+
+
+def server_pids(sc, rec):
+    pats = sc.get("process_match", [])
+    pats = [pats] if isinstance(pats, str) else pats
+    need = (rec.get("run") or {}).get("measure_cmdline_contains")
+    excl = ["sc_exhaust.py", "SidecarRunner", "pgrep"] + list((rec.get("run") or {}).get("exclude_cmdline_contains") or [])
+    me = os.getpid()
+    pids = []
+    for pid, cl in cmdlines().items():
+        if pid == me or not cl or any(e in cl for e in excl):
+            continue
+        if any(p in cl for p in pats) and (not need or need in cl):
+            pids.append(pid)
+    return sorted(pids)
+
+
+def count_fds(pid):
+    try:
+        return len(os.listdir(f"/proc/{pid}/fd"))
+    except OSError:
+        return None
+
+
+# ------------------------------------------------------------------ trigger adapters (run in this container)
+class HttpAdapter:
+    def __init__(self, trig, sc, ctx):
+        self.sc, self.trig = sc, trig
+        spec = trig.get("spec") or {}
+        self.steps = spec.get("steps") or [trig]
+        self.main = next((i for i, s in enumerate(self.steps) if s.get("main")), len(self.steps) - 1)
+        self.base = f"http://127.0.0.1:{sc['port']}"
+        self.timeout = float(trig.get("timeout_s", 30))
+        self.min_interval = float(trig.get("min_interval_s", 0))
+        self.last = 0.0
+
+    @staticmethod
+    def res(v, unique):
+        if isinstance(v, str):
+            return v.replace("{unique}", str(unique))
+        if isinstance(v, dict):
+            return {k: HttpAdapter.res(x, unique) for k, x in v.items()}
+        return v
+
+    def one(self, step, unique):
+        m = step["method"].upper()
+        url = self.base + self.res(step.get("endpoint", ""), unique)
+        params = self.res(dict(step.get("params", {})), unique)
+        headers = self.res(dict(step.get("headers", {})), unique)
+        data = None
+        if m in ("GET", "HEAD", "DELETE") or step.get("query_params"):
+            if params:
+                url += ("&" if "?" in url else "?") + urllib.parse.urlencode(params)
+        if "body" in step:
+            data = self.res(step["body"], unique).encode()
+        elif m in ("POST", "PUT") and not step.get("query_params"):
+            data = urllib.parse.urlencode(params).encode()
+            headers.setdefault("Content-Type", "application/x-www-form-urlencoded")
+        req = urllib.request.Request(url, data=data, method=m, headers=headers)
+        try:
+            with urllib.request.urlopen(req, timeout=self.timeout) as r:
+                r.read()
+                return r.status
+        except urllib.error.HTTPError as e:
+            e.read()
+            return e.code
+
+    def send(self, unique):
+        if self.min_interval:
+            wait = self.last + self.min_interval - time.time()
+            if wait > 0:
+                time.sleep(wait)
+            self.last = time.time()
+        main = None
+        for i, step in enumerate(self.steps):
+            code = self.one(step, unique)
+            if i == self.main:
+                main = code
+        return "ok" if main is not None and main < 400 else f"HTTP{main}"
+
+    def close(self):
+        pass
+
+
+class ExecAdapter:
+    def __init__(self, trig, sc, ctx):
+        spec = trig["spec"]
+        self.cmd, self.env, self.ok = spec["cmd"], spec.get("env") or {}, set(spec.get("ok_exit", [0]))
+        self.timeout = float(trig.get("timeout_s", 60))
+        self.ctx = ctx
+        self.nerr = 0
+
+    def fmt(self, s, unique):
+        vals = {"unique": unique, "session": self.ctx["session"], "name": self.ctx["name"], "port": self.ctx["port"], "host": "127.0.0.1"}
+        return re.sub(r"\{(unique|session|name|port|host)\}", lambda m: str(vals[m.group(1)]), str(s))
+
+    def send(self, unique):
+        env = dict(os.environ, **{k: self.fmt(v, unique) for k, v in self.env.items()})
+        cmd = ["timeout", "-k", "5", str(int(self.timeout))] + [self.fmt(a, unique) for a in self.cmd]
+        r = subprocess.run(cmd, capture_output=True, text=True, env=env)
+        if r.returncode in (124, 137):
+            return "Timeout"
+        if r.returncode not in self.ok:
+            return f"Exit{r.returncode}: " + (r.stdout + " | " + r.stderr)[-200:].replace("\n", " ")
+        return "ok"
+
+    def close(self):
+        pass
+
+
+class SidecarJavaAdapter:
+    """A client JVM (lib/java/SidecarRunner + the driver of /scenario/driver) per session; one stdin line per trigger, one reply line per trigger."""
+
+    def __init__(self, trig, sc, ctx):
+        self.spec = trig["spec"]
+        self.sc, self.ctx = sc, ctx
+        self.timeout = float(trig.get("timeout_s", 60))
+        self.proc = None
+        self.buf = b""
+        self.errfile = None
+        self.cmd = self._command()
+
+    def _command(self):
+        jdk = os.environ.get("JDK_HOME", "/usr/lib/jvm/java-11-openjdk-amd64")
+        jars = []
+        for g in self.spec.get("cp", []):
+            g = "/work/" + g[len("base/"):] if g.startswith("base/") else g
+            jars += sorted(glob.glob(g))
+        if self.spec.get("cp") and not jars:
+            raise RuntimeError(f"no client jars match {self.spec['cp']} (run sc.py fetch and sc.py reset)")
+        srcs = [f"{SC_DIR}/java/Driver.java", f"{SC_DIR}/java/SidecarRunner.java"] + sorted(glob.glob("/scenario/driver/*.java"))
+        h = hashlib.sha256()
+        for s in srcs:
+            h.update(open(s, "rb").read())
+        h.update(("".join(f"{os.path.basename(j)}:{os.path.getsize(j)};" for j in jars)).encode())
+        out = f"/tmp/sc_sidecar/{h.hexdigest()[:16]}"
+        if not os.path.exists(f"{out}/.done"):
+            os.makedirs(out, exist_ok=True)
+            r = subprocess.run([f"{jdk}/bin/javac", "-nowarn", "-d", out, "-cp", ":".join(jars)] + srcs, capture_output=True, text=True)
+            if r.returncode:
+                raise RuntimeError("javac of the sidecar failed: " + (r.stdout + r.stderr)[-1500:])
+            open(f"{out}/.done", "w").close()
+        env_args = list(self.spec.get("jvm_args", ["-Xmx256m", "-XX:ActiveProcessorCount=2"]))
+        return [f"{jdk}/bin/java"] + env_args + ["-cp", ":".join([out] + jars), "SidecarRunner", self.spec["driver"], "127.0.0.1", str(self.sc["port"])] + [str(x) for x in self.spec.get("args", [])]
+
+    def _readline(self, timeout):
+        end = time.monotonic() + timeout
+        fd = self.proc.stdout.fileno()
+        while b"\n" not in self.buf:
+            left = end - time.monotonic()
+            if left <= 0 or not select.select([fd], [], [], left)[0]:
+                return None
+            chunk = os.read(fd, 65536)
+            if not chunk:
+                rest, self.buf = self.buf, b""
+                return rest
+            self.buf += chunk
+        line, self.buf = self.buf.split(b"\n", 1)
+        return line
+
+    def _kill(self):
+        p, self.proc = self.proc, None
+        if p is not None:
+            try:
+                p.kill()
+                p.wait(10)
+            except Exception:
+                pass
+
+    def _start(self):
+        import tempfile
+        env = {k: v for k, v in os.environ.items() if k not in ("EMFILE_NOTE_FILE", "JAVA_TOOL_OPTIONS")}
+        self.errfile = tempfile.TemporaryFile()
+        self.buf = b""
+        self.proc = subprocess.Popen(self.cmd, stdin=subprocess.PIPE, stdout=subprocess.PIPE, stderr=self.errfile, env=env, bufsize=0)
+        line = self._readline(float(self.spec.get("init_timeout_s", 120)))
+        if line is None or line.strip() != b"READY":
+            msg = (line or b"timeout").decode("utf-8", "replace").strip()
+            self.errfile.seek(0)
+            tail = self.errfile.read()[-300:].decode("utf-8", "replace").replace("\n", " | ")
+            self._kill()
+            raise RuntimeError(f"sidecar init failed: {msg} {tail}")
+
+    def send(self, unique):
+        if self.proc is None or self.proc.poll() is not None:
+            self._kill()
+            self._start()
+        try:
+            self.proc.stdin.write((str(unique) + "\n").encode())
+        except Exception:
+            self._kill()
+            return "SidecarDied"
+        line = self._readline(self.timeout)
+        if line is None:
+            self._kill()
+            return "Timeout"
+        parts = line.decode("utf-8", "replace").split("\t")
+        if parts[0] == "ok":
+            return "ok"
+        if not line:
+            self._kill()
+            return "SidecarDied"
+        return "err: " + " ".join(parts[3:] or parts)[:200]
+
+    def close(self):
+        if self.proc is not None:
+            try:
+                self.proc.stdin.close()
+                self.proc.wait(15)
+            except Exception:
+                self._kill()
+            self.proc = None
+
+
+ADAPTERS = {"http": HttpAdapter, "exec": ExecAdapter, "sidecar_java": SidecarJavaAdapter}
+
+
+# ------------------------------------------------------------------ logs
+class LogWatcher:
+    """Finds new "Too many open files" lines in log-like files under /logs and /work (offsets are taken at the start: old lines never count)."""
+
+    def __init__(self, run_dir):
+        self.offsets = {}
+        self.hits = []
+        self.skip = run_dir
+        self.last_list = 0.0
+        self.files = []
+        self.scan(initial=True)
+
+    def list_files(self):
+        if time.time() - self.last_list < 10:
+            return self.files
+        self.last_list = time.time()
+        files = []
+        for root in ("/logs", "/work"):
+            for dp, dn, fn in os.walk(root):
+                if dp.startswith(self.skip):
+                    dn[:] = []
+                    continue
+                dn[:] = [d for d in dn if d not in ("lib", "jdk", "docs", "webapps", "node_modules", "ext", "site")]
+                for n in fn:
+                    if n.endswith((".log", ".out", ".err", ".txt", ".trace")) or ".log." in n:
+                        files.append(f"{dp}/{n}")
+        self.files = files
+        return files
+
+    def scan(self, initial=False):
+        for p in self.list_files():
+            try:
+                size = os.path.getsize(p)
+            except OSError:
+                continue
+            off = self.offsets.get(p)
+            if off is None:
+                self.offsets[p] = size if initial else 0
+                off = self.offsets[p]
+            if size <= off:
+                self.offsets[p] = min(off, size)
+                continue
+            try:
+                with open(p, "rb") as f:
+                    f.seek(off)
+                    data = f.read(min(size - off, 8 << 20))
+            except OSError:
+                continue
+            self.offsets[p] = off + len(data)
+            m = EMFILE_RE.search(data)
+            if m and not initial:
+                self.hits.append({"file": p, "t": time.time(), "line": data[max(0, m.start() - 80):m.end() + 80].decode("utf-8", "replace").replace("\n", " ")})
+
+
+def read_notes(run):
+    tot = 0
+    try:
+        sys.path.insert(0, SC_DIR)
+        from sc_emfile_note import read   # noqa: E402
+        for p in glob.glob(f"/logs/notes/{run}/emfile_note.*"):
+            r = read(p)
+            if r:
+                tot += r["total"]
+    except Exception:
+        pass
+    return tot
+
+
+# ------------------------------------------------------------------ main
+def main():
+    ap = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
+    ap.add_argument("--run", required=True)
+    ap.add_argument("--max-triggers", type=int)
+    ap.add_argument("--sessions", type=int)
+    ap.add_argument("--fd-limit", type=int, default=1024)
+    ap.add_argument("--no-stop-on-emfile", action="store_true")
+    ap.add_argument("--max-seconds", type=float, default=0)
+    ap.add_argument("--sample-interval", type=float, default=0.25)
+    ap.add_argument("--settle", type=float, default=5.0, help="seconds to keep sampling after the last trigger")
+    a = ap.parse_args()
+    rec = json.load(open("/scenario/recipe.json"))
+    sc = json.load(open("/scenario/scenario.json"))
+    trig = next(t for t in json.load(open("/scenario/triggers.json"))["triggers"] if t.get("group", "leak") == "leak")
+    run = rec.get("run") or {}
+    sessions = a.sessions or run.get("sessions", 1)
+    max_trig = a.max_triggers or run.get("max_triggers", 1000)
+    run_dir = f"/logs/exhaust/{a.run}"
+    os.makedirs(run_dir, exist_ok=True)
+    pids0 = server_pids(sc, rec)
+    if not pids0:
+        print("no server process found (boot first)", file=sys.stderr)
+        sys.exit(3)
+    watcher = LogWatcher(run_dir)
+    state = {"sent": 0, "done": 0, "ok": 0, "fail": 0, "kinds": {}, "stop": False, "signal": None, "signal_at": None, "pids": list(pids0), "first_hit": None}
+    per_trigger = []          # (triggers completed, fds of the busiest measured process) read right after every trigger: exact, unlike the 1 s samples
+    lock = threading.Lock()
+    fail_log = open(f"{run_dir}/failures.log", "w")
+    t_start = time.time()
+
+    def worker(session):
+        ctx = {"session": session, "name": rec["name"], "port": sc["port"]}
+        try:
+            ad = ADAPTERS[trig["adapter"]](trig, sc, ctx)
+        except Exception as e:
+            with lock:
+                state["kinds"]["setup: " + str(e)[:150]] = state["kinds"].get("setup: " + str(e)[:150], 0) + 1
+                state["stop"] = True
+            return
+        while True:
+            with lock:
+                if state["stop"] or state["sent"] >= max_trig:
+                    break
+                state["sent"] += 1
+                n = state["sent"]
+            try:
+                res = ad.send(str(n))
+            except Exception as e:
+                res = f"exc {type(e).__name__}: {str(e)[:150]}"
+            peak = max((c for c in (count_fds(p) for p in state["pids"]) if c is not None), default=None)
+            with lock:
+                state["done"] += 1
+                if peak is not None:
+                    per_trigger.append((state["done"], peak))
+                    if peak >= a.fd_limit - FD_SLACK and state["first_hit"] is None:
+                        state["first_hit"] = {"done": state["done"], "sent": state["sent"], "t": round(time.time() - t_start, 3), "fd": peak}
+                        if not a.no_stop_on_emfile:
+                            state["stop"] = True
+                if res == "ok":
+                    state["ok"] += 1
+                else:
+                    state["fail"] += 1
+                    k = res.split(":")[0][:40]
+                    state["kinds"][k] = state["kinds"].get(k, 0) + 1
+                    if state["fail"] <= 30:
+                        fail_log.write(f"{time.time():.3f} trigger {n} session {session}: {res}\n")
+                        fail_log.flush()
+        try:
+            ad.close()
+        except Exception:
+            pass
+
+    threads = [threading.Thread(target=worker, args=(s,), daemon=True) for s in range(sessions)]
+    series = []
+    died = False
+    max_fd = 0
+    for t in threads:
+        t.start()
+    settle_until = None
+    while True:
+        time.sleep(a.sample_interval)
+        pids = server_pids(sc, rec)
+        if pids:
+            state["pids"] = pids
+        fds = {p: count_fds(p) for p in pids}
+        fds = {p: v for p, v in fds.items() if v is not None}
+        total = sum(fds.values())
+        with lock:
+            done = state["done"]
+        series.append((round(time.time() - t_start, 2), done, total, dict(fds)))
+        max_fd = max(max_fd, max(fds.values()) if fds else 0)
+        watcher.scan()
+        note_total = read_notes(a.run)
+        sig = None
+        if fds and max(fds.values()) >= a.fd_limit - FD_SLACK:
+            sig = "fd"
+        if watcher.hits:
+            sig = "log" if sig is None else sig + "+log"
+        if note_total:
+            sig = "note" if sig is None else sig + "+note"
+        if not pids:
+            died = True
+        if sig and state["signal"] is None:
+            with lock:
+                state["signal"], state["signal_at"] = sig, {"t": round(time.time() - t_start, 2), "sent": state["sent"], "done": state["done"]}
+            print(f"EMFILE signal {sig} after {state['done']} completed triggers ({time.time() - t_start:.1f} s)", flush=True)
+            if not a.no_stop_on_emfile:
+                with lock:
+                    state["stop"] = True
+        if died and not a.no_stop_on_emfile:
+            with lock:
+                state["stop"] = True
+        alive_workers = any(t.is_alive() for t in threads)
+        if not alive_workers:
+            if settle_until is None:
+                settle_until = time.time() + a.settle
+            elif time.time() >= settle_until:
+                break
+        if a.max_seconds and time.time() - t_start > a.max_seconds:
+            with lock:
+                state["stop"] = True
+    fail_log.close()
+    # server state at the end
+    end_pids = server_pids(sc, rec)
+    end_fd = sum(c for c in (count_fds(p) for p in end_pids) if c is not None)
+    # fd growth per trigger: least squares over the completed-trigger axis, skipping the first few triggers (start-up work)
+    skip = min(10, max(1, state["done"] // 10))
+    pts = [(d, f) for d, f in per_trigger if d >= skip and f < a.fd_limit - FD_SLACK]
+    slope = None
+    if len(pts) >= 5 and len({d for d, _ in pts}) >= 3:
+        xs, ys = [p[0] for p in pts], [p[1] for p in pts]
+        mx, my = statistics.fmean(xs), statistics.fmean(ys)
+        den = sum((x - mx) ** 2 for x in xs)
+        slope = sum((x - mx) * (y - my) for x, y in zip(xs, ys)) / den if den else None
+    first_fd = series[0][2] if series else None
+    result = {
+        "run": a.run, "target": rec["name"], "adapter": trig["adapter"], "sessions": sessions, "max_triggers": max_trig, "fd_limit": a.fd_limit,
+        "triggers_sent": state["sent"], "triggers_completed": state["done"], "triggers_ok": state["ok"], "triggers_failed": state["fail"], "failure_kinds": state["kinds"],
+        "emfile_reached": state["signal"] is not None or state["first_hit"] is not None, "emfile_signal": state["signal"] or ("fd" if state["first_hit"] else None),
+        "emfile_at": state["signal_at"], "emfile_first_done": (state["first_hit"] or {}).get("done") or (state["signal_at"] or {}).get("done"), "fd_first_hit": state["first_hit"],
+        "log_hits": watcher.hits[:3], "note_events": read_notes(a.run),
+        "server_died": died, "server_alive_at_end": bool(end_pids),
+        "fd_first_sample": first_fd, "fd_max_single_process": max_fd, "fd_end_total": end_fd,
+        "fd_growth_per_trigger": round(slope, 3) if slope is not None else None,
+        "seconds": round(time.time() - t_start, 1), "measured_pids": pids0, "cmdline_of_first_pid": cmdlines().get(pids0[0], "")[:200],
+    }
+    json.dump(result, open(f"{run_dir}/result.json", "w"), indent=1)
+    with open(f"{run_dir}/fd_series.csv", "w", newline="") as f:
+        w = csv.writer(f)
+        w.writerow(["t_s", "triggers_completed", "fd_total", "fd_by_pid"])
+        for t, d, tot, by in series:
+            w.writerow([t, d, tot, json.dumps(by)])
+    print(json.dumps({k: result[k] for k in ("triggers_completed", "triggers_failed", "emfile_reached", "emfile_signal", "emfile_first_done", "server_died", "fd_growth_per_trigger", "seconds")}), flush=True)
+
+
+if __name__ == "__main__":
+    main()

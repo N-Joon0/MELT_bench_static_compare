@@ -1,0 +1,30 @@
+{
+ "num": 7,
+ "name": "7_Artemis_2",
+ "issue": "ARTEMIS-739",
+ "jdk": "11",
+ "resource_class": "file",
+ "melt_bench_commit": "8d37e4f",
+ "dist": {
+  "url": "https://archive.apache.org/dist/activemq/activemq-artemis/1.4.0/apache-artemis-1.4.0-bin.tar.gz",
+  "alg": "sha1",
+  "sha": "a966121eff9255a561e4d8e3df97da71291de7ab",
+  "dir": "apache-artemis-1.4.0"
+ },
+ "source": {
+  "url": "https://archive.apache.org/dist/activemq/activemq-artemis/1.4.0/apache-artemis-1.4.0-source-release.zip",
+  "checksum_alg": "sha512",
+  "checksum_url_suffix": ".sha512"
+ },
+ "leak_files": [
+  "artemis-server/src/main/java/org/apache/activemq/artemis/core/persistence/impl/journal/LargeServerMessageImpl.java"
+ ],
+ "leak_fd_kind": "file",
+ "run": {
+  "sessions": 1,
+  "max_triggers": 3000,
+  "fd_limit": 1024,
+  "measure_cmdline_contains": null
+ },
+ "upstream_source_page": "https://archive.apache.org/dist/activemq/activemq-artemis/1.4.0/apache-artemis-1.4.0-source-release.zip (published sha1 67f843f890bda1a8684e70b745715f76ccaeb906, full match; computed sha512 3fdc23d065b02cdf3a7ae736ca2fefc70f90a1bdc97042cec59e244aa10739530130537bcadf6a299685433849424e736c5ac69b9474b3"
+}

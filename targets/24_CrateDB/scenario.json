@@ -1,0 +1,12 @@
+{
+  "name": "24_CrateDB",
+  "issue_id": "CrateDB 5.0.1 OsProbe.getCgroupHierarchy (PR 13029): the unclosed Files.walk of the cgroup tree leaves 4 directory fds open per probe",
+  "port": 4200,
+  "health": {"kind": "http", "url": "http://127.0.0.1:4200/", "ok_codes": [200]},
+  "boot_script": "boot.sh",
+  "process_match": ["io.crate.bootstrap.CrateDB"],
+  "triggers_file": "triggers.json",
+  "boot_timeout": 240,
+  "check_wait": 90,
+  "docker": {"cgroupns": "host"}
+}

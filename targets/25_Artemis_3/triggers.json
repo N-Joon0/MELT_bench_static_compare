@@ -1,0 +1,7 @@
+{"_comment": "25_Artemis_3 (ARTEMIS-3467): one trigger = `artemis producer --protocol amqp` sends one 1 MB message to a queue nobody consumes (above the 100 KB large-message threshold); the broker keeps the large-message file open while the message waits. The CLI runs from the client instance of the pristine distribution inside the target container.",
+ "triggers": [
+  {"id": "leak_amqp_large", "group": "leak", "adapter": "exec", "timeout_s": 120, "events_per_trigger": 1,
+   "spec": {"cmd": ["/work/run/client/bin/artemis", "producer", "--protocol", "amqp", "--url", "amqp://127.0.0.1:5672", "--user", "admin", "--password", "admin",
+                    "--destination", "queue://leakq", "--message-size", "1048576", "--message-count", "1", "--silent"],
+            "env": {"JAVA_HOME": "/usr/lib/jvm/java-11-openjdk-amd64"}}}
+]}
