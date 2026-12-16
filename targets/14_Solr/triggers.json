@@ -1,0 +1,5 @@
+{"_comment": "14_Solr: one trigger = GET /solr/admin/ (index.jsp calls ShowFileRequestHandler.getFileContents(admin-extra.html), which stays open; survey 1 fd per trigger).",
+ "triggers": [
+  {"id": "leak_admin_page", "group": "leak", "adapter": "http", "events_per_trigger": 1, "spec": {"steps": [
+    {"method": "GET", "endpoint": "/solr/admin/", "main": true}]}}
+]}

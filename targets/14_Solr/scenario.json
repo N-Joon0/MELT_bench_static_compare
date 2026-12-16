@@ -1,0 +1,13 @@
+{
+  "name": "14_Solr",
+  "issue_id": "Solr 3.5.0 admin page keeps admin-extra.html open (ShowFileRequestHandler.getFileContents)",
+  "port": 8983,
+  "health": {"kind": "http", "url": "http://127.0.0.1:8983/solr/admin/ping", "ok_codes": [200]},
+  "boot_script": "boot.sh",
+  "process_match": ["start.jar"],
+  "triggers_file": "triggers.json",
+  "boot_timeout": 180,
+  "check_wait": 60,
+  "prepare": "bash /scenario/prepare.sh",
+  "prepare_timeout": 240
+}

@@ -1,0 +1,10 @@
+{
+  "num": 14,
+  "name": "14_Solr",
+  "lead_id": "R03-01",
+  "project": "Apache Solr",
+  "batch": 2,
+  "jdk": "11",
+  "resource_class_final": "file",
+  "gc_reclaim": "가능"
+}

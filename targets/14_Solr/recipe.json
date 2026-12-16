@@ -1,0 +1,30 @@
+{
+  "num": 14,
+  "name": "14_Solr",
+  "issue": "SOLR-2912",
+  "jdk": "11",
+  "resource_class": "file",
+  "melt_bench_commit": "177ab15",
+  "dist": {
+    "url": "https://archive.apache.org/dist/lucene/solr/3.5.0/apache-solr-3.5.0.tgz",
+    "dir": "apache-solr-3.5.0",
+    "alg": "sha1",
+    "sha": "020fc86dfd2405212c0f706111d8576dbb8e54b4"
+  },
+  "source": {
+    "url": "https://archive.apache.org/dist/lucene/solr/3.5.0/apache-solr-3.5.0-src.tgz",
+    "checksum_alg": "sha1",
+    "checksum_url_suffix": ".sha1"
+  },
+  "leak_files": [
+    "solr/core/src/java/org/apache/solr/handler/admin/ShowFileRequestHandler.java"
+  ],
+  "leak_fd_kind": "file",
+  "run": {
+    "sessions": 20,
+    "max_triggers": 3000,
+    "fd_limit": 1024,
+    "measure_cmdline_contains": null
+  },
+  "upstream_source_page": "https://github.com/apache/lucene-solr/tree/releases/lucene-solr/3.5.0"
+}
