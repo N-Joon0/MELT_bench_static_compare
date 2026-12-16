@@ -1,0 +1,30 @@
+{
+  "num": 12,
+  "name": "12_Cassandra",
+  "issue": "CASSANDRA-4571",
+  "jdk": "11",
+  "resource_class": "file",
+  "melt_bench_commit": "177ab15",
+  "dist": {
+    "url": "https://archive.apache.org/dist/cassandra/1.1.4/apache-cassandra-1.1.4-bin.tar.gz",
+    "dir": "apache-cassandra-1.1.4",
+    "alg": "sha1",
+    "sha": "17d6718873a6cfb8b4b55993ba5e164886916bb8"
+  },
+  "source": {
+    "url": "https://archive.apache.org/dist/cassandra/1.1.4/apache-cassandra-1.1.4-src.tar.gz",
+    "checksum_alg": "sha1",
+    "checksum_url_suffix": ".sha1"
+  },
+  "leak_files": [
+    "src/java/org/apache/cassandra/db/CollationController.java"
+  ],
+  "leak_fd_kind": "file",
+  "run": {
+    "sessions": 20,
+    "max_triggers": 3000,
+    "fd_limit": 1024,
+    "measure_cmdline_contains": null
+  },
+  "upstream_source_page": "https://github.com/apache/cassandra/tree/cassandra-1.1.4"
+}

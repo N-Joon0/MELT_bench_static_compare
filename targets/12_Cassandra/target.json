@@ -1,0 +1,10 @@
+{
+  "num": 12,
+  "name": "12_Cassandra",
+  "lead_id": "R02-23",
+  "project": "Apache Cassandra",
+  "batch": 2,
+  "jdk": "11",
+  "resource_class_final": "file",
+  "gc_reclaim": "가능"
+}

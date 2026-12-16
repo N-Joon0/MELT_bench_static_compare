@@ -1,0 +1,6 @@
+{"_comment": "12_Cassandra (CASSANDRA-4571): one trigger = one cassandra-cli session (started inside the target container) that reads the row t['k'] of keyspace K once; the row has data in 4 older sstables and a row tombstone in the newest, so collectAllData leaves the 4 older sstable iterators (Data.db files) open (survey: 4 fds per trigger).",
+ "triggers": [
+  {"id": "leak_cli_get", "group": "leak", "adapter": "exec", "timeout_s": 90, "events_per_trigger": 1,
+   "spec": {"ok_exit": [0], "env": {"JAVA_HOME": "/usr/lib/jvm/java-11-openjdk-amd64"},
+            "cmd": ["bash", "-c", "printf \"use K;\\nget t['k'];\\n\" | /work/apache-cassandra-1.1.4/bin/cassandra-cli -h 127.0.0.1 -p 9160 2>&1 | grep -q Connected"]}}
+]}

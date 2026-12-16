@@ -1,0 +1,13 @@
+{
+  "name": "12_Cassandra",
+  "issue_id": "CASSANDRA-4571 (Cassandra 1.1.4 CollationController.collectAllData leaves the older sstable iterators open)",
+  "port": 9160,
+  "health": {"kind": "tcp", "port": 9160},
+  "boot_script": "boot.sh",
+  "process_match": ["CassandraDaemon"],
+  "triggers_file": "triggers.json",
+  "boot_timeout": 240,
+  "check_wait": 60,
+  "prepare": "bash /scenario/prepare.sh",
+  "prepare_timeout": 400
+}
