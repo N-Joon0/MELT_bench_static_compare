@@ -1,30 +1,46 @@
 {
- "num": 25,
- "name": "25_Artemis_3",
- "issue": "ARTEMIS-3467",
- "jdk": "11",
- "resource_class": "file",
- "melt_bench_commit": "8d37e4f",
- "dist": {
-  "url": "https://archive.apache.org/dist/activemq/activemq-artemis/2.18.0/apache-artemis-2.18.0-bin.tar.gz",
-  "alg": "sha512",
-  "sha": "01c60865aaa603e9df5b34756134d49026a8c590311cb46f9a56b8acdd25ac591d33d783e4bdfc5e2dd09c8d03cd86f0b2289bcce0c530590a3e53e4b524926f",
-  "dir": "apache-artemis-2.18.0"
- },
- "source": {
-  "url": "https://archive.apache.org/dist/activemq/activemq-artemis/2.18.0/apache-artemis-2.18.0-source-release.zip",
-  "checksum_alg": "sha512",
-  "checksum_url_suffix": ".sha512"
- },
- "leak_files": [
-  "artemis-server/src/main/java/org/apache/activemq/artemis/core/persistence/impl/journal/LargeBody.java"
- ],
- "leak_fd_kind": "file",
- "run": {
-  "sessions": 8,
-  "max_triggers": 1800,
-  "fd_limit": 1024,
-  "measure_cmdline_contains": null
- },
- "upstream_source_page": "https://github.com/apache/activemq-artemis/tree/2.18.0"
+  "num": 25,
+  "name": "25_Artemis_3",
+  "issue": "ARTEMIS-3467",
+  "jdk": "11",
+  "resource_class": "file",
+  "melt_bench_commit": "8d37e4f",
+  "dist": {
+    "url": "https://archive.apache.org/dist/activemq/activemq-artemis/2.18.0/apache-artemis-2.18.0-bin.tar.gz",
+    "alg": "sha512",
+    "sha": "01c60865aaa603e9df5b34756134d49026a8c590311cb46f9a56b8acdd25ac591d33d783e4bdfc5e2dd09c8d03cd86f0b2289bcce0c530590a3e53e4b524926f",
+    "dir": "apache-artemis-2.18.0"
+  },
+  "source": {
+    "url": "https://archive.apache.org/dist/activemq/activemq-artemis/2.18.0/apache-artemis-2.18.0-source-release.zip",
+    "checksum_alg": "sha512",
+    "checksum_url_suffix": ".sha512"
+  },
+  "leak_files": [
+    "artemis-server/src/main/java/org/apache/activemq/artemis/core/persistence/impl/journal/LargeBody.java"
+  ],
+  "leak_fd_kind": "file",
+  "run": {
+    "sessions": 8,
+    "max_triggers": 1800,
+    "fd_limit": 1024,
+    "measure_cmdline_contains": null
+  },
+  "upstream_source_page": "https://github.com/apache/activemq-artemis/tree/2.18.0",
+  "arodnap": {
+    "jdk": "17",
+    "args": "--build-args=-Dmaven.compiler.source=11 --build-args=-Dmaven.compiler.target=11"
+  },
+  "arodnap_paper": {
+    "roots": [
+      "*/src/main/java",
+      "*/*/src/main/java"
+    ],
+    "exclude_root_regex": "^(examples|tests|integration|artemis-website|artemis-distribution|artemis-features|artemis-docker|artemis-maven-plugin|artemis-hawtio|artemis-native|docs)/|/(tests|examples)/",
+    "libs": [
+      "apache-artemis-2.18.0/lib"
+    ],
+    "deps": "maven"
+  },
+  "evaluate_deps": "maven"
 }

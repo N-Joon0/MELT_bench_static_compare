@@ -27,5 +27,19 @@
   "fd_limit": 1024,
   "measure_cmdline_contains": null
  },
- "upstream_source_page": "https://github.com/apache/iotdb/tree/v0.12.1 (source archive apache-iotdb-0.12.1-source-release.zip holds the same files)"
+ "upstream_source_page": "https://github.com/apache/iotdb/tree/v0.12.1 (source archive apache-iotdb-0.12.1-source-release.zip holds the same files)",
+ "arodnap": {
+  "jdk": "17",
+  "args": "--build-args=-Dspotless.check.skip=true --build-args=-Dspotless.apply.skip=true"
+ },
+ "arodnap_paper": {
+  "roots": [
+   "*/src/main/java"
+  ],
+  "exclude_root_regex": "^(cluster|example|grafana|spark-tsfile|hadoop|spark-iotdb-connector|flink-tsfile-connector|flink-iotdb-connector|distribution|hive-connector|cross-tests|zeppelin-interpreter|client-py|compile-tools|client-cpp|code-coverage|docs)/",
+  "libs": [
+   "apache-iotdb-0.12.1-server-bin/lib"
+  ],
+  "deps": "maven"
+ }
 }

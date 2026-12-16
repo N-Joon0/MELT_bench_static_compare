@@ -26,5 +26,18 @@
   "fd_limit": 1024,
   "measure_cmdline_contains": null
  },
- "upstream_source_page": "https://github.com/crate/crate/tree/5.0.1"
+ "upstream_source_page": "https://github.com/crate/crate/tree/5.0.1",
+ "arodnap": {
+  "jdk": "21",
+  "args": "--build-args=-Dorg.gradle.java.home=/usr/lib/jvm/java-17-openjdk-amd64"
+ },
+ "arodnap_paper": {
+  "roots": [
+   "server/src/main/java"
+  ],
+  "libs": [
+   "crate-5.0.1/lib"
+  ],
+  "version_mismatch": "the sources use Java 14+ syntax (switch expressions with ->), JDK 11 javac cannot parse them (100 syntax errors, e.g. GeneratedColumnExpander.java:135)"
+ }
 }

@@ -31,5 +31,20 @@
   "add_host": [
    "82-HBase-6-base:127.0.0.1"
   ]
+ },
+ "arodnap": {
+  "jdk": "17",
+  "args": "--build-args=-Dhadoop.profile=3.0"
+ },
+ "arodnap_paper": {
+  "roots": [
+   "*/src/main/java"
+  ],
+  "exclude_root_regex": "^(hbase-archetypes|hbase-examples|hbase-it|hbase-assembly|hbase-shaded|hbase-build-configuration|hbase-checkstyle)",
+  "libs": [
+   "hbase-2.3.6/lib"
+  ],
+  "deps": "maven",
+  "javac_options": "--add-exports java.base/sun.nio.ch=ALL-UNNAMED --add-exports java.base/jdk.internal.ref=ALL-UNNAMED"
  }
 }

@@ -24,5 +24,30 @@
   "fd_limit": 1024,
   "measure_cmdline_contains": null
  },
- "upstream_source_page": "https://github.com/apache/hadoop/tree/release-0.15.3"
+ "upstream_source_page": "https://github.com/apache/hadoop/tree/release-0.15.3",
+ "arodnap_paper": {
+  "roots": [
+   "src/java"
+  ],
+  "libs": [
+   "hadoop-0.15.3/lib",
+   "/usr/share/ant/lib/ant.jar"
+  ]
+ },
+ "arodnap": {
+  "jdk": "21",
+  "build_cmd": "./build.sh",
+  "extract": {
+   "tar": ".cache/18_Hadoop_3__hadoop-0.15.3.tar.gz",
+   "to": "lib",
+   "strip": 2,
+   "members": "hadoop-0.15.3/lib/*.jar"
+  },
+  "copy_files": [
+   {
+    "from": "/usr/share/ant/lib/ant.jar",
+    "to": "lib"
+   }
+  ]
+ }
 }
