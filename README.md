@@ -23,14 +23,30 @@ This benchmark is independent of the MELT / ResourceManager experiments. It uses
 - Files created by the containers are owned by root.
 
 ## Quick start
+First setup on a new machine (once):
 ```
-python3 sc.py image                     # once: builds image sc-runtime:1 (Ubuntu 22.04, JDK 11/17/21, python3)
-python3 sc.py fetch 7                   # per target: downloads + checksums, extracts distribution and source, applies the target's setup (fetch.sh)
-python3 sc.py baseline 7                # reference runs (see below), writes results/7_Artemis_2/reference.json
-python3 sc.py evaluate 7 --patched-dir /path/to/patched/files     # one patched tree: compile, swap, run, verdict
-python3 sc.py list                      # all targets, container state, reference numbers
+git clone https://github.com/N-Joon0/MELT_bench_static_compare.git && cd MELT_bench_static_compare
+docker run --rm hello-world                       # Docker works?  python3 --version  (>= 3.8)
+python3 sc.py image                               # builds image sc-runtime:1 (Ubuntu 22.04, JDK 11/17/21/25, python3)
+python3 sc.py arodnap-image                       # builds the tool image sc-arodnap:1 (Arodnap runs there)
+bash third_party/arodnap_ext/build.sh             # clones Arodnap v0.1.0 (pinned commit), applies MELT_ext.diff, builds it -> arodnap_ext/  (needs network, JDK 21, Maven; a few minutes)
 ```
-A target is given by number (`7`), name (`Artemis_2`) or directory name (`7_Artemis_2`). `python3 sc.py -h` and `python3 sc.py <command> -h` show all options.
+Per target (example: `18`; a target is a number, a name or a directory name; `python3 sc.py list` shows all):
+```
+python3 sc.py fetch 18                            # container, checksummed downloads, distribution + source of the bug version
+python3 sc.py baseline 18                         # reference runs; writes results/18_Hadoop_3/reference.json (needed by `evaluate`; takes minutes to hours)
+python3 sc.py arodnap 18 --ext                    # Arodnap on a copy of src/18_Hadoop_3 -> results/18_Hadoop_3/arodnap_ext_<time>/ (summary.json, arodnap.log, out/patches/)
+python3 sc.py evaluate 18 --patch results/18_Hadoop_3/arodnap_ext_<time>/out/patches/arodnap.patch    # only if a patch exists: compile, swap, same exhaustion run, verdict
+python3 sc.py stop 18                             # stop the target container when done
+```
+`python3 sc.py arodnap 18 --ext --evaluate` runs the last two steps in one command. Another tool's patch goes into `evaluate --patch FILE` (a unified diff relative to the source root) or `evaluate --patched-dir DIR`.
+
+What to know before you start:
+- Which result is which: `results/INDEX.md` has one row per run. A run that ends in `FAIL_TOOL` / `FAIL_NO_PATCH` is a **result** (the tool failed or produced no patch), not a harness error. Do not repair it; write it down (see the Arodnap section and `ARODNAP_DECISIONS.md`).
+- Arodnap runs with `-Xmx64g` and has no time limit; a run can take hours. Run only one thing per target at a time (two runs of the same target share one container).
+- Files created by the containers are owned by root. Downloads and extracted trees are not in git (`.cache/`, `pristine/`, `src/`, `work/`, `logs/`, `results/`).
+- `sc.py arodnap-paper` and the files `lib/sc_paper_*.py` are a reference experiment that exists only on the maintainer's disk; ignore them.
+- More targets are added to the repository over time: `git pull`, then `python3 sc.py list`.
 
 ## The steps in detail
 **fetch** (`sc.py fetch T`). Creates the container, downloads the shipped server distribution (sha pinned in `targets/T/recipe.json`) into `.cache/`, extracts it
