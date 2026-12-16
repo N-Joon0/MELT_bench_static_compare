@@ -132,6 +132,7 @@ def main():
     ap = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
     ap.add_argument("--variant", required=True, choices=["rebuilt", "patched"])
     ap.add_argument("--patched-dir")
+    ap.add_argument("--extra-libs-dir", help="jars appended to the END of the compile classpath only (compile-time dependencies the shipped distribution lacks); they are never swapped into")
     a = ap.parse_args()
     t_all = time.time()
     rec = json.load(open("/scenario/recipe.json"))
@@ -160,12 +161,22 @@ def main():
     release = min(release, jdk_ver)
     out = tempfile.mkdtemp(prefix="sc_build_", dir="/tmp")
     javac = f"{os.environ.get('JDK_HOME', '/usr/lib/jvm/java-11-openjdk-amd64')}/bin/javac"
-    cmd = [javac, "-nowarn", "-proc:none", "-encoding", "UTF-8", "--release", str(release), "-cp", ":".join(jars), "-d", out] + [p for p, _ in files]
+    cmd = [javac, "-nowarn", "-proc:none", "-encoding", "UTF-8", "--release", str(release), "-cp", ":".join(jars + (all_jars(a.extra_libs_dir) if a.extra_libs_dir and os.path.isdir(a.extra_libs_dir) else [])), "-d", out] + [p for p, _ in files]
     t0 = time.time()
     r = subprocess.run(cmd, capture_output=True, text=True)
+    skipped_libs = []
+    while r.returncode != 0 and a.extra_libs_dir and len(skipped_libs) < 50:
+        # an extra compile-time jar that this javac cannot read (for example "Invalid CEN header") is dropped from the classpath and the compile is repeated; never a jar of the distribution
+        m = re.search(r"error reading (%s/\S+\.jar)" % re.escape(a.extra_libs_dir.rstrip("/")), r.stdout + r.stderr)
+        if not m or m.group(1) not in cmd[cmd.index("-cp") + 1].split(":"):
+            break
+        skipped_libs.append(os.path.basename(m.group(1)))
+        cp = [x for x in cmd[cmd.index("-cp") + 1].split(":") if x != m.group(1)]
+        cmd[cmd.index("-cp") + 1] = ":".join(cp)
+        r = subprocess.run(cmd, capture_output=True, text=True)
     compile_s = time.time() - t0
     os.makedirs("/logs/build", exist_ok=True)
-    res = {"variant": a.variant, "files": [rel for _, rel in files], "release": release, "original_class_major": major, "compile_s": round(compile_s, 2),
+    res = {"variant": a.variant, "extra_libs_skipped_unreadable": skipped_libs, "extra_libs": len(all_jars(a.extra_libs_dir)) if a.extra_libs_dir and os.path.isdir(a.extra_libs_dir) else 0, "files": [rel for _, rel in files], "release": release, "original_class_major": major, "compile_s": round(compile_s, 2),
            "javac_exit": r.returncode, "javac_output_tail": (r.stdout + r.stderr)[-3000:]}
     if r.returncode != 0:
         res["status"] = "compile_error"

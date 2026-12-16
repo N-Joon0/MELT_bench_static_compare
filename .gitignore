@@ -1,18 +1,19 @@
-# Allow-list: everything is ignored unless listed. Downloads, extracted servers, logs and results are large and never tracked.
-/*
-!/.gitignore
-!/README.md
-!/sc.py
-!/lib/
-!/image/
-!/docs/
+# Generated, downloaded or local-only paths are ignored; everything else (sc.py, lib/, image/, targets/, third_party/, docs) is tracked.
+/.cache/
+/pristine/
+/src/
+/work/
+/logs/
+/results/
+/arodnap_work/
+/arodnap_paper_work/
+/arodnap_ext/
 
-# Targets: only the released ones are listed (a new target is not published until it is added here)
-!/targets/
-/targets/*
-!/targets/7_Artemis_2/
-!/targets/18_Hadoop_3/
-!/targets/24_CrateDB/
-!/targets/25_Artemis_3/
-!/targets/72_IoTDB_2/
-!/targets/82_HBase_6/
+# Paper-version Arodnap (reference runs of the paper artifact, kept on the local disk only, not part of this repository)
+/third_party/arodnap_paper*/
+/lib/sc_paper_*.py
+/image/Dockerfile.arodnap_paper
+
+# Python caches
+__pycache__/
+*.pyc

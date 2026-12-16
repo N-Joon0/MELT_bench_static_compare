@@ -10,6 +10,7 @@ Signals of EMFILE (all recorded, any one ends the run unless --no-stop-on-emfile
   log      "Too many open files" / EMFILE appears in a new line of a log file under /logs or /work
   note     the EMFILE-note file of a patched JDK (EMFILE_NOTE_FILE=/logs/notes/<run>/emfile_note.<pid>, optional) reports an event
   died     the server process disappeared during the run (recorded, not counted as EMFILE by itself)
+           It ends the run, unless recipe run.ignore_server_died is true (targets whose trigger restarts the server: the process is missing for a few seconds at every trigger).
 Output in /logs/exhaust/<run>/: result.json (summary), fd_series.csv (time, triggers completed, fds of each measured process), failures.log (first failed triggers).
 Measured processes: command lines containing a scenario.json "process_match" string and (when recipe run.measure_cmdline_contains is set) that substring; command lines
 containing run.exclude_cmdline_contains (client instances of the pristine distribution) or this script or SidecarRunner are never measured.
@@ -443,7 +444,7 @@ def main():
             if not a.no_stop_on_emfile:
                 with lock:
                     state["stop"] = True
-        if died and not a.no_stop_on_emfile:
+        if died and not a.no_stop_on_emfile and not (rec.get("run") or {}).get("ignore_server_died"):
             with lock:
                 state["stop"] = True
         alive_workers = any(t.is_alive() for t in threads)

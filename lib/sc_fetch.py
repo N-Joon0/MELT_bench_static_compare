@@ -9,6 +9,7 @@ Source checksums: apache.org source archives publish a checksum file next to the
 """
 import json
 import os
+import shutil
 import subprocess
 import sys
 
@@ -69,9 +70,14 @@ def main():
         print(f"dist {d['alg']} ok {got[:16]}...", flush=True)
     else:
         print(f"WARNING: no checksum pinned for {fname}; sha256 {ft.digest(path, 'sha256')}", flush=True)
-    if not os.path.isdir(f"/pristine/{d['dir']}"):
-        print(f"extract {fname} into /pristine", flush=True)
-        extract(path, "/pristine")
+    if not os.path.exists(f"/pristine/{d['dir']}"):                # dist.dir = top-level entry of the distribution: a directory, or the file itself (war/jar distributions, or a tarball without one top directory)
+        if fname.endswith((".war", ".jar")):
+            print(f"copy {fname} into /pristine", flush=True)
+            os.makedirs("/pristine", exist_ok=True)
+            shutil.copy(path, f"/pristine/{fname}")                # the cache name carries the target prefix, the server needs the shipped file name
+        else:
+            print(f"extract {fname} into /pristine", flush=True)
+            extract(path, "/pristine")
     # 2. source tree
     s = rec["source"]
     lock = "/src/.sc_src.json"

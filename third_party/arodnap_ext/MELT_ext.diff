@@ -1,0 +1,159 @@
+diff --git a/.gitignore b/.gitignore
+index 8d0e498..ce594e3 100644
+--- a/.gitignore
++++ b/.gitignore
+@@ -9,3 +9,5 @@ arodnap-out/
+ tools/rlpatcher/rlfixer.patch
+ # Python caches (scripts/)
+ __pycache__/
++.m2repo/
++build.log
+diff --git a/arodnap-engine/src/main/java/org/arodnap/engine/jdk/Jdk.java b/arodnap-engine/src/main/java/org/arodnap/engine/jdk/Jdk.java
+index e8fd954..e01cd20 100644
+--- a/arodnap-engine/src/main/java/org/arodnap/engine/jdk/Jdk.java
++++ b/arodnap-engine/src/main/java/org/arodnap/engine/jdk/Jdk.java
+@@ -24,17 +24,39 @@ public record Jdk(Path home, int majorVersion, String source) {
+         return home.resolve("bin").resolve("javac");
+     }
+ 
+-    /** The build's {@code --release} and {@code -encoding}, as javac options for Arodnap's own compiles. */
++    /**
++     * The build's {@code --release} and {@code -encoding}, as javac options for Arodnap's own compiles.
++     *
++     * <p>MELT_bench extension (not upstream): environment variable {@code ARODNAP_SOURCE_TARGET=1} makes the language level
++     * {@code -source N -target N} instead of {@code --release N}, so JDK-internal packages ({@code sun.nio.ch}, ...) that the
++     * project's own build could see stay visible; {@code ARODNAP_JAVAC_OPTIONS} (space separated) is appended, e.g. {@code --add-exports}.
++     */
+     public static List<String> languageOptions(Optional<Integer> release, Optional<String> encoding) {
+         List<String> options = new ArrayList<>();
++        boolean sourceTarget = isEnabled(System.getenv("ARODNAP_SOURCE_TARGET"));
+         release.ifPresent(level -> {
+-            options.add("--release");
+-            options.add(Integer.toString(level));
++            if (sourceTarget) {
++                options.add("-source");
++                options.add(Integer.toString(level));
++                options.add("-target");
++                options.add(Integer.toString(level));
++            } else {
++                options.add("--release");
++                options.add(Integer.toString(level));
++            }
+         });
+         encoding.filter(name -> !name.isEmpty()).ifPresent(name -> {
+             options.add("-encoding");
+             options.add(name);
+         });
++        String extra = System.getenv("ARODNAP_JAVAC_OPTIONS");
++        if (extra != null && !extra.isBlank()) {
++            options.addAll(List.of(extra.trim().split("\\s+")));
++        }
+         return options;
+     }
++
++    private static boolean isEnabled(String value) {
++        return value != null && (value.equals("1") || value.equalsIgnoreCase("true"));
++    }
+ }
+diff --git a/tools/close-injector/src/main/java/com/example/CompilerUtils.java b/tools/close-injector/src/main/java/com/example/CompilerUtils.java
+index bdeb1c3..c4763a1 100644
+--- a/tools/close-injector/src/main/java/com/example/CompilerUtils.java
++++ b/tools/close-injector/src/main/java/com/example/CompilerUtils.java
+@@ -82,14 +82,27 @@ public class CompilerUtils {
+         List<String> options = new ArrayList<>();
+         String release = System.getProperty(RELEASE_PROPERTY);
+         if (release != null && !release.isBlank()) {
+-            options.add("--release");
+-            options.add(release);
++            // MELT_bench extension (not upstream): ARODNAP_SOURCE_TARGET=1 -> -source/-target instead of --release (see engine Jdk.languageOptions)
++            String mode = System.getenv("ARODNAP_SOURCE_TARGET");
++            if (mode != null && (mode.equals("1") || mode.equalsIgnoreCase("true"))) {
++                options.add("-source");
++                options.add(release);
++                options.add("-target");
++                options.add(release);
++            } else {
++                options.add("--release");
++                options.add(release);
++            }
+         }
+         String encoding = System.getProperty(ENCODING_PROPERTY);
+         if (encoding != null && !encoding.isBlank()) {
+             options.add("-encoding");
+             options.add(encoding);
+         }
++        String extra = System.getenv("ARODNAP_JAVAC_OPTIONS");
++        if (extra != null && !extra.isBlank()) {
++            options.addAll(java.util.Arrays.asList(extra.trim().split("\\s+")));
++        }
+         return options;
+     }
+ 
+diff --git a/tools/owning-field-fixer/src/main/java/com/rlc/fixer/CompilerUtils.java b/tools/owning-field-fixer/src/main/java/com/rlc/fixer/CompilerUtils.java
+index dc46c7c..af938f3 100644
+--- a/tools/owning-field-fixer/src/main/java/com/rlc/fixer/CompilerUtils.java
++++ b/tools/owning-field-fixer/src/main/java/com/rlc/fixer/CompilerUtils.java
+@@ -82,14 +82,27 @@ public class CompilerUtils {
+         List<String> options = new ArrayList<>();
+         String release = System.getProperty(RELEASE_PROPERTY);
+         if (release != null && !release.isBlank()) {
+-            options.add("--release");
+-            options.add(release);
++            // MELT_bench extension (not upstream): ARODNAP_SOURCE_TARGET=1 -> -source/-target instead of --release (see engine Jdk.languageOptions)
++            String mode = System.getenv("ARODNAP_SOURCE_TARGET");
++            if (mode != null && (mode.equals("1") || mode.equalsIgnoreCase("true"))) {
++                options.add("-source");
++                options.add(release);
++                options.add("-target");
++                options.add(release);
++            } else {
++                options.add("--release");
++                options.add(release);
++            }
+         }
+         String encoding = System.getProperty(ENCODING_PROPERTY);
+         if (encoding != null && !encoding.isBlank()) {
+             options.add("-encoding");
+             options.add(encoding);
+         }
++        String extra = System.getenv("ARODNAP_JAVAC_OPTIONS");
++        if (extra != null && !extra.isBlank()) {
++            options.addAll(java.util.Arrays.asList(extra.trim().split("\\s+")));
++        }
+         return options;
+     }
+ 
+diff --git a/tools/rlpatcher/src/main/java/com/rlc/fixer/CompilerUtils.java b/tools/rlpatcher/src/main/java/com/rlc/fixer/CompilerUtils.java
+index e6da330..e6999aa 100644
+--- a/tools/rlpatcher/src/main/java/com/rlc/fixer/CompilerUtils.java
++++ b/tools/rlpatcher/src/main/java/com/rlc/fixer/CompilerUtils.java
+@@ -65,14 +65,27 @@ public class CompilerUtils {
+         List<String> options = new ArrayList<>();
+         String release = System.getProperty(RELEASE_PROPERTY);
+         if (release != null && !release.isBlank()) {
+-            options.add("--release");
+-            options.add(release);
++            // MELT_bench extension (not upstream): ARODNAP_SOURCE_TARGET=1 -> -source/-target instead of --release (see engine Jdk.languageOptions)
++            String mode = System.getenv("ARODNAP_SOURCE_TARGET");
++            if (mode != null && (mode.equals("1") || mode.equalsIgnoreCase("true"))) {
++                options.add("-source");
++                options.add(release);
++                options.add("-target");
++                options.add(release);
++            } else {
++                options.add("--release");
++                options.add(release);
++            }
+         }
+         String encoding = System.getProperty(ENCODING_PROPERTY);
+         if (encoding != null && !encoding.isBlank()) {
+             options.add("-encoding");
+             options.add(encoding);
+         }
++        String extra = System.getenv("ARODNAP_JAVAC_OPTIONS");
++        if (extra != null && !extra.isBlank()) {
++            options.addAll(java.util.Arrays.asList(extra.trim().split("\\s+")));
++        }
+         return options;
+     }
+ 

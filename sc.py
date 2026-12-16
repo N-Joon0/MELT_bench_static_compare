@@ -22,12 +22,20 @@ import math
 import os
 import re
 import shlex
+import shutil
 import subprocess
 import sys
 import time
 
 ROOT = os.path.dirname(os.path.abspath(__file__))
 IMAGE = "sc-runtime:1"
+PAPER_IMAGE = "sc-arodnap-paper:1"            # PAPER version of Arodnap (artifact code, Java 11): image/Dockerfile.arodnap_paper
+PAPER_COMMIT = "artifact zenodo 17211684"     # provenance: third_party/arodnap_paper/SOURCE.txt
+PAPER_SRC = f"{ROOT}/third_party/arodnap_paper"   # verbatim copy of /workspace/code of the paper artifact (binaries: fetch_binaries.py)
+TOOL_IMAGE = "sc-arodnap:1"                 # image of the static analysis + patch tool (image/Dockerfile.arodnap); never runs a server
+ARODNAP_VERSION = "0.1.0"
+ARODNAP_ZIP_URL = f"https://github.com/typetools/arodnap/releases/download/v{ARODNAP_VERSION}/arodnap-{ARODNAP_VERSION}-bin.zip"
+ARODNAP_ZIP_SHA256 = "3e30829128ff9cb61f03fc973d918adc7e6b02014c64e6e046c735b3ec6e9047"
 FD_LIMIT = 1024
 
 
@@ -192,6 +200,45 @@ def cmd_reset(a):
     reset_tree(resolve(a.target))
 
 
+def eval_deps_stage(t):
+    """Directory of the Maven compile classpath jars of target t (cached in .cache/evaldeps/<t>/jars; resolved once with the same build fixes as the Arodnap run).
+    Used only by the evaluate compile-swap (recipe key evaluate_deps: maven): a patch that touches a file with provided-scope dependencies cannot be compiled from the shipped jars alone."""
+    base = f"{ROOT}/.cache/evaldeps/{t}"
+    stage = f"{base}/jars"
+    if os.path.isdir(stage) and os.listdir(stage):
+        return stage
+    ac = recipe(t).get("arodnap") or {}
+    margs = " ".join(shlex.quote(x) for x in re.findall(r"--build-args=(\S+)", ac.get("args", "")))
+    run(["rm", "-rf", base])
+    for d in (f"{base}/deps", stage, f"{ROOT}/.cache/m2"):
+        os.makedirs(d, exist_ok=True)
+    run(["rsync", "-a", src_root_host(t) + "/", f"{base}/src/"])
+    prep = f"{ROOT}/targets/{t}/arodnap_prepare.sh"
+    pre = "bash /scenario/arodnap_prepare.sh && " if os.path.exists(prep) else ""
+    inner = (f"cd /w && {pre}mvn -B -q -Dmaven.main.skip=true -Dmaven.test.skip=true -Dmaven.antrun.skip=true {margs} compile dependency:build-classpath -Dmdep.outputFile=target/cp.txt "
+             f"-DfailIfNoCompatibleModules=false ; find /w -path '*/target/cp.txt' | xargs cat | tr ':' '\\n' | grep '[.]jar$' | sort -u > /deps/jars.list; wc -l /deps/jars.list")
+    dcmd = ["docker", "run", "--rm", "-e", f"JAVA_HOME=/usr/lib/jvm/java-{ac.get('jdk', '17')}-openjdk-amd64", "-v", f"{host_path(base + '/src')}:/w", "-v", f"{host_path(base + '/deps')}:/deps",
+            "-v", f"{host_path(ROOT + '/.cache/m2')}:/root/.m2", "-v", f"{host_path(ROOT + '/targets/' + t)}:/scenario:ro", TOOL_IMAGE, "bash", "-c", inner]
+    log(f"{t}: resolving the Maven compile classpath for the evaluate build; log {base}/deps.log")
+    with open(f"{base}/deps.log", "w") as lf:
+        subprocess.run(dcmd, stdout=lf, stderr=subprocess.STDOUT)
+    n = 0
+    seen = set()
+    for line in open(f"{base}/deps/jars.list"):
+        j = line.strip()
+        if not j.startswith("/root/.m2/"):
+            continue
+        h = ROOT + "/.cache/m2/" + j[len("/root/.m2/"):]
+        if os.path.exists(h) and os.path.basename(h) not in seen:
+            seen.add(os.path.basename(h))
+            shutil.copy2(h, f"{stage}/{os.path.basename(h)}")
+            n += 1
+    if n == 0:
+        raise SystemExit(f"{t}: no Maven compile jars resolved (see {base}/deps.log)")
+    log(f"{t}: {n} compile-time jars staged in {stage}")
+    return stage
+
+
 def build(t, variant, patched_dir=None):
     """compile + swap; returns the build result dict. Raises SystemExit(2) semantics through the return code."""
     if variant == "patched":
@@ -200,6 +247,11 @@ def build(t, variant, patched_dir=None):
         dx(t, ["bash", "-c", "rm -rf /build/patched && mkdir -p /build"])
         run(["docker", "cp", os.path.abspath(patched_dir) + "/.", f"{cname(t)}:/build/patched"])
     cmd = ["python3", "-I", "/sc/sc_build.py", "--variant", variant] + (["--patched-dir", "/build/patched"] if variant == "patched" else [])
+    if variant == "patched" and recipe(t).get("evaluate_deps") == "maven":
+        stage = eval_deps_stage(t)                              # compile-time jars of the project that the shipped distribution lacks (provided scope), appended to the javac classpath only
+        dx(t, ["bash", "-c", "rm -rf /build/extra_libs && mkdir -p /build/extra_libs"])
+        run(["docker", "cp", stage + "/.", f"{cname(t)}:/build/extra_libs"])
+        cmd += ["--extra-libs-dir", "/build/extra_libs"]
     r = dx(t, cmd, env=jdk_env(t), check=False)
     out = f"{dirs(t)['logs']}/build/{variant}.json"
     res = json.load(open(out)) if os.path.exists(out) else {"status": "no_result", "javac_output_tail": (r.stderr or "")[-1500:]}
@@ -247,7 +299,21 @@ def boot(t, run_name, fd=FD_LIMIT):
         ok = health_ok(t)
     tail = dx(t, ["bash", "-c", "tail -n 12 /logs/boot.log 2>/dev/null"], check=False).stdout
     info = {"boot_exit": code, "healthy": ok, "boot_seconds": round(time.time() - t0, 1), "boot_log_tail": tail[-1200:]}
-    log(f"{t}: boot exit {code}, healthy {ok}, {info['boot_seconds']} s")
+    prep = sc.get("prepare")
+    if ok and prep:
+        # scenario.json "prepare" (same meaning as in MELT_bench): a command (string or argv list) run once in the container after the health check and before the first trigger
+        # (create a topic or processor, upload an object, wait until the JVM start-up is over). Not part of any measurement. A failing prepare ends the run as BOOT_FAILED.
+        import shlex
+        line = prep if isinstance(prep, str) else " ".join(shlex.quote(x) for x in prep)
+        pt = int(sc.get("prepare_timeout", 600))
+        t1 = time.time()
+        log(f"{t}: prepare ({pt} s): {line}")
+        r = dx(t, ["bash", "-c", f"cd /work && timeout {pt} bash -c {shlex.quote(line)} < /dev/null >> /logs/prepare.log 2>&1; echo $?"], env=env, check=False)
+        pcode = int(r.stdout.strip().splitlines()[-1]) if r.stdout.strip() else -1
+        ptail = dx(t, ["bash", "-c", "tail -n 8 /logs/prepare.log 2>/dev/null"], check=False).stdout
+        info["prepare"] = {"exit": pcode, "seconds": round(time.time() - t1, 1), "log_tail": ptail[-800:]}
+        info["healthy"] = ok = pcode == 0
+        log(f"{t}: prepare exit {pcode}, {info['prepare']['seconds']} s")
     return info
 
 
@@ -383,6 +449,8 @@ def cmd_baseline(a):
     save_run(t, n2, {"line": f"rebuilt control: EMFILE at {at(r2)}", "result": r2, "build": b2})
     n_orig, n_reb = at(r1), at(r2)
     ok = n_reb is not None and abs(n_reb - n_orig) <= max(0.25 * n_orig, 30)
+    if (recipe(t).get("run") or {}).get("emfile_only_verdict"):      # restart-style trigger with 20 concurrent sessions (80_Artemis_4): triggers to EMFILE vary 58..230 between identical runs, so the control only has to reach EMFILE as well
+        ok = n_reb is not None
     verdict = "PASS" if ok else "FAIL"
     ref = {"target": t, "date": str(datetime.datetime.now()), "original": {"run": n1, "emfile_at_completed": n_orig, "fd_growth_per_trigger": r1.get("fd_growth_per_trigger"),
            "seconds": r1.get("seconds")}, "rebuilt": {"run": n2, "emfile_at_completed": n_reb, "fd_growth_per_trigger": (r2 or {}).get("fd_growth_per_trigger"),
@@ -401,8 +469,18 @@ def cmd_evaluate(a):
     ref = json.load(open(ref_path))
     if ref["control_verdict"] != "PASS" and not a.force:
         raise SystemExit(f"{t}: the rebuild control did not pass; results of patched runs would mean nothing (use --force to run anyway)")
+    patch = getattr(a, "patch", None)
+    if patch:                                                    # phase 2 of a tool run: a unified diff against the source root of src/<t>
+        if not os.path.exists(patch):
+            raise SystemExit(f"{patch}: no such file")
+        a.patched_dir = patch_tree(t, patch, f"{ROOT}/results/{t}/_patch_tree_{datetime.datetime.now():%Y%m%d_%H%M%S}")
+        log(f"{t}: patch {patch} applied to a copy: {a.patched_dir}")
+    elif not a.patched_dir:
+        raise SystemExit("give --patched-dir DIR or --patch FILE")
     n_ref = ref["original"]["emfile_at_completed"]
-    budget = a.max_triggers or max(math.ceil(a.factor * n_ref), n_ref + 100)     # at least 100 triggers beyond the reference EMFILE point
+    run_cfg = recipe(t).get("run") or {}
+    only_emfile = bool(run_cfg.get("emfile_only_verdict"))       # restart-style trigger (80_Artemis_4): server restarts and ~98% failed triggers are normal, fd growth per trigger is meaningless; the verdict is only "no EMFILE within the budget"
+    budget = a.max_triggers or max(math.ceil(a.factor * n_ref), n_ref + 100, int(run_cfg.get("min_budget_triggers") or 0))     # at least 100 triggers beyond the reference EMFILE point
     t0 = time.time()
     res, b, tm, name = cycle(t, a.tag or "patched", "patched", a.patched_dir, budget, ref.get("sessions"))
     if b is None or b.get("status") != "swapped":
@@ -416,10 +494,12 @@ def cmd_evaluate(a):
         verdict = "BOOT_FAILED"
     elif res.get("emfile_reached"):
         verdict = "FAIL_EMFILE"
-    elif res.get("server_died"):
+    elif res.get("server_died") and not only_emfile:
         verdict = "FAIL_SERVER_DIED"
     elif res["triggers_completed"] < budget * 0.95:
         verdict = "INCONCLUSIVE_FEW_TRIGGERS"
+    elif only_emfile:
+        verdict = "PASS"
     elif grow is not None and grow_ref and grow > max(0.1 * grow_ref, 0.15):       # noise floor 0.15 fd/trigger (seen with a correct fix: 0.115 on 18_Hadoop_3, 8 sessions)
         verdict = "FAIL_STILL_LEAKING"
     elif res["triggers_failed"] > 0.05 * res["triggers_completed"]:
@@ -430,27 +510,37 @@ def cmd_evaluate(a):
                "fd_growth_per_trigger_patched": grow, "fd_growth_per_trigger_reference": grow_ref, "triggers_completed": res.get("triggers_completed"),
                "triggers_failed": res.get("triggers_failed"), "emfile_reached": res.get("emfile_reached"), "compile_s": b.get("compile_s"), "build_total_s": b.get("total_s"),
                "files": b.get("files"), "evaluation_total_s": round(time.time() - t0, 1)}
+    if patch:
+        pfiles = patch_files(patch)
+        summary.update({"patch": patch, "patch_files": pfiles, "leak_files_patched": [f for f in recipe(t)["leak_files"] if f in pfiles]})
     summary["line"] = f"{verdict}: growth {grow} vs {grow_ref}, {res.get('triggers_completed')} of {budget} triggers"
     save_run(t, name, dict(summary, result=res, build=b))
     print(json.dumps(summary, indent=1))
     sys.exit(0 if verdict == "PASS" else 1)
 
 
+def patch_tree(t, pf, tree):
+    """Builds `tree` = the files touched by the unified diff `pf`, copied from the pristine source of t and patched (host `patch`, -p1 for a/ b/ headers, else -p0)."""
+    root = src_root_host(t)
+    run(["rm", "-rf", tree])
+    files = patch_files(pf)
+    if not files:
+        raise SystemExit(f"{pf}: no changed file found in the patch")
+    for f in files:
+        os.makedirs(os.path.dirname(f"{tree}/{f}"), exist_ok=True)
+        if os.path.exists(f"{root}/{f}"):                       # a file the patch adds does not exist in the old source
+            run(["cp", f"{root}/{f}", f"{tree}/{f}"])
+    strip = "-p1" if re.search(r"(?m)^--- a/", open(pf, errors="replace").read()) else "-p0"
+    run(["patch", strip, "-d", tree, "-i", os.path.abspath(pf)])
+    return tree
+
+
 def oracle_tree(t):
-    """Builds results/<t>/_oracle_tree/ = the files touched by targets/<t>/upstream_fix/fix.patch, copied from the pristine source and patched (host `patch`)."""
+    """results/<t>/_oracle_tree/ = the upstream fix (targets/<t>/upstream_fix/fix.patch) applied to the pristine source."""
     pf = f"{ROOT}/targets/{t}/upstream_fix/fix.patch"
     if not os.path.exists(pf):
         raise SystemExit(f"{t}: no upstream fix patch (targets/{t}/upstream_fix/fix.patch)")
-    root = src_root_host(t)
-    tree = f"{ROOT}/results/{t}/_oracle_tree"
-    run(["rm", "-rf", tree])
-    files = re.findall(r"(?m)^diff --git a/(\S+)", open(pf).read())
-    for f in files:
-        os.makedirs(os.path.dirname(f"{tree}/{f}"), exist_ok=True)
-        if os.path.exists(f"{root}/{f}"):                       # a file the fix adds does not exist in the old source
-            run(["cp", f"{root}/{f}", f"{tree}/{f}"])
-    run(["patch", "-p1", "-d", tree, "-i", pf])
-    return tree
+    return patch_tree(t, pf, f"{ROOT}/results/{t}/_oracle_tree")
 
 
 def cmd_oracle(a):
@@ -462,11 +552,328 @@ def cmd_oracle(a):
     cmd_evaluate(a)
 
 
+# ------------------------------------------------------------------ static analysis + patch tool (Arodnap), runs OUTSIDE the target containers
+def cmd_arodnap_image(a):
+    run(["docker", "build", "-f", f"{ROOT}/image/Dockerfile.arodnap", "-t", TOOL_IMAGE, f"{ROOT}/image"], capture=False)
+
+
+EXT_HOME = os.environ.get("SC_ARODNAP_EXT_HOME") or os.path.join(ROOT, "arodnap_ext", "arodnap-distribution", "target", "arodnap-0.1.0-bin", "arodnap-0.1.0")   # built by third_party/arodnap_ext/build.sh
+DEFAULT_XMX = "64g"                                            # heap of every JVM in an Arodnap run (decision 2026-12-15, user): the default 30 GiB heap hid a second tool failure behind the WPI OutOfMemoryError (25_Artemis_3)
+
+
+def arodnap_home():
+    """Host directory of the unpacked Arodnap distribution (downloaded once into .cache/arodnap, sha256 pinned)."""
+    base = f"{ROOT}/.cache/arodnap"
+    home = f"{base}/dist/arodnap-{ARODNAP_VERSION}"
+    if os.path.exists(f"{home}/bin/arodnap"):
+        return home
+    import hashlib
+    import urllib.request
+    import zipfile
+    os.makedirs(base, exist_ok=True)
+    zp = f"{base}/arodnap-{ARODNAP_VERSION}-bin.zip"
+    if not os.path.exists(zp):
+        log(f"download {ARODNAP_ZIP_URL}")
+        urllib.request.urlretrieve(ARODNAP_ZIP_URL, zp)
+    sha = hashlib.sha256(open(zp, "rb").read()).hexdigest()
+    if sha != ARODNAP_ZIP_SHA256:
+        raise SystemExit(f"sha256 of {zp} is {sha}, expected {ARODNAP_ZIP_SHA256}")
+    os.makedirs(f"{base}/dist", exist_ok=True)
+    zipfile.ZipFile(zp).extractall(f"{base}/dist")
+    run(["chmod", "+x", f"{home}/bin/arodnap"])
+    return home
+
+
+def patch_files(patch_path):
+    """Files (paths relative to the source root) that a unified diff changes or adds."""
+    files = []
+    for m in re.finditer(r"(?m)^\+\+\+ (\S+)", open(patch_path, errors="replace").read()):
+        f = m.group(1)
+        if f == "/dev/null":
+            continue
+        files.append(re.sub(r"^b/", "", f))
+    return sorted(set(files))
+
+
+def cmd_arodnap(a):
+    """Phase 1 of a tool run (host side, NOT in the target container): copy of src/<t> -> `arodnap repair` in the tool container -> results/<t>/arodnap_<run>/ (patch, report, timing).
+    Phase 2 is `evaluate --patch <that patch>`; with --evaluate both run in one go."""
+    t = resolve(a.target)
+    root = src_root_host(t)
+    home = arodnap_home()
+    ext_env = []
+    dist_label = ""
+    if getattr(a, "ext", False):                                   # Arodnap 0.1.0 + MELT version extension (third_party/arodnap_ext: MELT_ext.diff): -source/-target instead of --release, extra javac options
+        home = a.dist or EXT_HOME
+        if a.dist:                                                 # trial distribution (e.g. same build with another Checker Framework): its directory name is part of the label and of the result name
+            dist_label = os.path.basename(a.dist.rstrip("/"))
+        if not os.path.exists(f"{home}/bin/arodnap"):
+            raise SystemExit(f"{home}/bin/arodnap missing: run `bash third_party/arodnap_ext/build.sh` first (or set SC_ARODNAP_EXT_HOME)")
+        ext_env = ["-e", "ARODNAP_SOURCE_TARGET=1"]
+        # Heap 64 GiB for every JVM of the run (decision 2026-12-15; the WPI javac is a separate JVM that ARODNAP_OPTS does not reach, JAVA_TOOL_OPTIONS is read by all of them).
+        # --xmx VALUE overrides it for a trial and adds "xmx<VALUE>" to the result name.
+        ext_env += ["-e", f"JAVA_TOOL_OPTIONS=-Xmx{getattr(a, 'xmx', None) or DEFAULT_XMX}"]
+        if getattr(a, "xmx", None):
+            dist_label = (dist_label + "_" if dist_label else "") + "xmx" + a.xmx
+        jo = (recipe(t).get("arodnap") or {}).get("javac_options")
+        if jo:
+            ext_env += ["-e", f"ARODNAP_JAVAC_OPTIONS={jo}"]
+    if run(["docker", "image", "inspect", TOOL_IMAGE], check=False).returncode != 0:
+        raise SystemExit(f"image {TOOL_IMAGE} missing: run `sc.py arodnap-image` first")
+    cn = f"sc_arodnap_{t}"
+    if run(["docker", "inspect", cn], check=False).returncode == 0:
+        raise SystemExit(f"{cn} exists (a run of this target is active or died): `docker rm -f {cn}` after checking")
+    name = f"arodnap_{'ext_' if ext_env else ''}{('dist_' + dist_label + '_') if dist_label else ''}{t}_{datetime.datetime.now():%Y%m%d_%H%M%S}"
+    rdir = f"{ROOT}/results/{t}/{name}"
+    proj = f"{ROOT}/arodnap_work/{t}/project"
+    os.makedirs(f"{rdir}/out", exist_ok=True)
+    os.makedirs(f"{ROOT}/.cache/m2", exist_ok=True)
+    os.makedirs(f"{ROOT}/.cache/gradle", exist_ok=True)
+    run(["rm", "-rf", f"{ROOT}/arodnap_work/{t}"])
+    os.makedirs(proj, exist_ok=True)
+    log(f"{t}: copy {root} to {proj}")
+    run(["rsync", "-a", root + "/", proj + "/"])
+    cfg = recipe(t).get("arodnap") or {}                         # per-target settings found while making the project build (JDK, extra build arguments)
+    ex = cfg.get("extract")                                      # files the stripped source copy lacks (e.g. dependency jars of a source-only dist), taken from the cached dist archive into the COPY
+    if ex:
+        os.makedirs(f"{proj}/{ex['to']}", exist_ok=True)
+        run(["tar", "-xzf", f"{ROOT}/{ex['tar']}", "-C", f"{proj}/{ex['to']}", f"--strip-components={ex.get('strip', 0)}", "--wildcards", *([ex["members"]] if isinstance(ex["members"], str) else ex["members"])])
+    for cf in cfg.get("copy_files", []):                         # host files copied into the COPY's lib dir (e.g. ant.jar)
+        os.makedirs(f"{proj}/{cf['to']}", exist_ok=True)
+        run(["cp", cf["from"], f"{proj}/{cf['to']}/"])
+    jdk = a.jdk or str(cfg.get("jdk", "17"))
+    extra = a.arodnap_args if a.arodnap_args is not None else cfg.get("args", "")
+    build_cmd = a.build_cmd or cfg.get("build_cmd")
+    inner = f"/opt/arodnap/bin/arodnap repair /w --out-dir /out {extra}"
+    if build_cmd:
+        inner += " -- " + build_cmd
+    prep = f"{ROOT}/targets/{t}/arodnap_prepare.sh"            # build fixes on the COPY (a flag or dependency the JDK 17 build needs); runs in /w before the tool, src/<t> is untouched
+    if os.path.exists(prep):
+        inner = "cd /w && bash /scenario/arodnap_prepare.sh && " + inner
+    cmd = ["docker", "run", "--rm", "--name", cn, "--init", "-e", f"JAVA_HOME=/usr/lib/jvm/java-{jdk}-openjdk-amd64",
+           "-e", f"PATH=/usr/lib/jvm/java-{jdk}-openjdk-amd64/bin:/usr/local/sbin:/usr/local/bin:/usr/sbin:/usr/bin:/sbin:/bin",   # the Checker Framework launcher starts a bare `javac` from PATH: without this it was the image's JDK 21 whatever JAVA_HOME said (found 2026-12-14, 82)
+           *ext_env,
+           "-v", f"{host_path(proj)}:/w", "-v", f"{host_path(rdir + '/out')}:/out", "-v", f"{host_path(home)}:/opt/arodnap:ro",
+           "-v", f"{host_path(ROOT + '/.cache/m2')}:/root/.m2", "-v", f"{host_path(ROOT + '/.cache/gradle')}:/root/.gradle", "-v", f"{host_path(ROOT + '/targets/' + t)}:/scenario:ro", TOOL_IMAGE, "bash", "-c", inner]
+    log(f"{t}: arodnap repair (JDK {jdk}); log {rdir}/arodnap.log")
+    t0 = time.time()
+    with open(f"{rdir}/arodnap.log", "w") as lf:
+        r = subprocess.run(cmd, stdout=lf, stderr=subprocess.STDOUT, timeout=a.timeout or None)
+    wall = round(time.time() - t0, 1)
+    patch = f"{rdir}/out/patches/arodnap.patch"
+    rep = {}
+    if os.path.exists(f"{rdir}/out/report.json"):
+        rep = json.load(open(f"{rdir}/out/report.json"))
+    touched = patch_files(patch) if os.path.exists(patch) else []
+    leaks = recipe(t)["leak_files"]
+    hit = [f for f in leaks if f in touched]
+    summary = {"target": t, "tool": f"arodnap {ARODNAP_VERSION}" + (" + MELT ext" if ext_env else "") + (f" [dist {dist_label}]" if dist_label else ""), "jdk": jdk, "exit": r.returncode, "wall_s": wall, "patch": patch if touched else None,
+               "patch_files": touched, "leak_files": leaks, "leak_files_patched": hit, "report_json": f"{rdir}/out/report.json" if rep else None}
+    summary["line"] = f"arodnap exit {r.returncode}, {wall} s, patch touches {len(touched)} file(s), leak file patched: {'yes' if hit else 'no'}"
+    if r.returncode != 0 or not touched:
+        # tool failure is a RESULT (decision 2026-12-10): the build fixes of arodnap_prepare.sh / recipe.json are environment fixes, a failure inside the tool is recorded as it is
+        why = ""
+        try:
+            why = " ".join(l.strip() for l in open(f"{rdir}/arodnap.log") if l.strip())[:300]
+        except OSError:
+            pass
+        summary["verdict"] = "FAIL_TOOL" if r.returncode != 0 else "FAIL_NO_PATCH"
+        summary["tool_failure"] = why
+        summary["line"] = f"{summary['verdict']}: {summary['line']}; {why[:160]}"
+    json.dump(summary, open(f"{rdir}/summary.json", "w"), indent=1)
+    idx = f"{ROOT}/results/INDEX.md"
+    with open(idx, "a") as f:
+        f.write(f"| {datetime.date.today()} | {t} | `{name}` | {summary['line']} |\n")
+    print(json.dumps(summary, indent=1))
+    if r.returncode != 0 or not touched:
+        sys.exit(1)
+    if a.evaluate:
+        a.patch, a.patched_dir, a.factor, a.max_triggers, a.tag, a.force = patch, None, 1.5, None, a.tag or "arodnap", False
+        cmd_evaluate(a)
+
+
+def cmd_arodnap_paper_image(a):
+    run(["docker", "build", "-f", f"{ROOT}/image/Dockerfile.arodnap_paper", "-t", PAPER_IMAGE, f"{ROOT}/image"], capture=False)
+
+
+def make_patch(proj, orig_root, mp, out_path):
+    """Unified diff (original source root -> tool result) of the files the paper pipeline really changed.
+    The pipeline runs dos2unix on every source file, so git sees all CRLF files as changed: only files with a change that is not just a line ending are taken
+    (git diff --ignore-cr-at-eol), their text is given the original line ending back, and the diff is made against the ORIGINAL file (applies with patch -p1 to src/<t>)."""
+    names = run(["git", "-C", proj, "diff", "--ignore-cr-at-eol", "--name-only", "--", "src"], check=False).stdout.split()
+    parts = []
+    for n in names:
+        o = mp.get(n)
+        if not o:
+            continue
+        new = open(f"{proj}/{n}", "rb").read()
+        old = open(f"{orig_root}/{o}", "rb").read()
+        if b"\r\n" in old:
+            new = new.replace(b"\r\n", b"\n").replace(b"\n", b"\r\n")
+        tmp = f"{proj}/../_new.tmp"
+        open(tmp, "wb").write(new)
+        d = subprocess.run(["diff", "-u", "--label", f"a/{o}", "--label", f"b/{o}", f"{orig_root}/{o}", tmp], capture_output=True)
+        os.remove(tmp)
+        if d.returncode == 1:
+            parts.append(d.stdout)
+    data = b"".join(parts)
+    open(out_path, "wb").write(data)
+    return data.decode("utf-8", "replace")
+
+
+def cmd_arodnap_paper(a):
+    """PAPER version of Arodnap (python pipeline at commit 9a792b9, Java 11) on a normalized copy of the project; same two phases as `arodnap`.
+    Normalization (lib/sc_paper_normalize.py) and the pipeline run in the tool container; the patch is the git diff of the normalized project mapped back to the original paths."""
+    t = resolve(a.target)
+    cfg = recipe(t).get("arodnap_paper")
+    if not cfg:
+        raise SystemExit(f"{t}: recipe.json has no key arodnap_paper (roots, libs): not configured yet")
+    if run(["docker", "image", "inspect", PAPER_IMAGE], check=False).returncode != 0:
+        raise SystemExit(f"image {PAPER_IMAGE} missing: run `sc.py arodnap-paper-image` first")
+    for need in ("code/checker_framework/checker-framework-3.49.0/checker/dist/checker.jar", "code/arodnap/patch_materialization/RLPatcher-1.0-SNAPSHOT.jar", "code/rlfixer/enhanced/wala/classes"):
+        if not os.path.exists(f"{PAPER_SRC}/{need}"):
+            raise SystemExit(f"{PAPER_SRC}/{need} missing: `python3 -I {PAPER_SRC}/fetch_binaries.py /path/to/rlf-artifact.tar` (Zenodo 17211684)")
+    cn = f"sc_arodnap_paper_{t}"
+    if run(["docker", "inspect", cn], check=False).returncode == 0:
+        raise SystemExit(f"{cn} exists (a run of this target is active or died): `docker rm -f {cn}` after checking")
+    root = src_root_host(t)
+    fix = getattr(a, "fix", None)
+    jdk = str(getattr(a, "jdk", None) or "11")        # the paper tool targets Java 11; another value is a TRIAL outside the paper's conditions and is labelled in the result name
+    name = f"arodnap_paper_{'jdk' + jdk + '_' if jdk != '11' else ''}{'fix' + fix + '_' if fix else ''}{t}_{datetime.datetime.now():%Y%m%d_%H%M%S}"
+    rdir = f"{ROOT}/results/{t}/{name}"
+    W = f"{ROOT}/arodnap_paper_work/{t}"
+    run(["rm", "-rf", W])
+    for d in (f"{W}/b", f"{W}/run", rdir):
+        os.makedirs(d, exist_ok=True)
+    tool_dir = PAPER_SRC
+    if fix:
+        # VARIANT, not the paper version: the artifact tree plus the files of one upstream commit (third_party/arodnap_paper_fix_<commit>/, see its FIX.txt)
+        ov = f"{ROOT}/third_party/arodnap_paper_fix_{fix}"
+        if not os.path.isdir(ov):
+            raise SystemExit(f"unknown --fix {fix}: {ov} missing")
+        jar = f"{ov}/code/restructure_plugins/prebuilt_plugin_jars/AutoCloseInjector-1.0-SNAPSHOT.jar"
+        if not os.path.exists(jar):
+            raise SystemExit(f"{jar} missing: restore it as described in {ov}/FIX.txt (checked against JARS.sha256)")
+        tool_dir = f"{W}/tool"
+        run(["cp", "-a", PAPER_SRC, tool_dir])
+        run(["rsync", "-a", ov + "/code/", tool_dir + "/code/"])
+    env = ["-e", f"JAVA_HOME=/usr/lib/jvm/java-{jdk}-openjdk-amd64", "-e", f"PATH=/usr/lib/jvm/java-{jdk}-openjdk-amd64/bin:/usr/bin:/bin"]
+    if cfg.get("javac_options"):
+        # environment fix for sources that use JDK-internal packages (the artifact does the same per benchmark in its Constants/RLCRunner `exports` table): javac reads JDK_JAVAC_OPTIONS
+        env += ["-e", f"JDK_JAVAC_OPTIONS={cfg['javac_options']}"]
+    libs = []
+    for l in cfg.get("libs", []):
+        libs += ["--lib", l if l.startswith("/") else "/pristine/" + l]
+    extra_mounts = []
+    if cfg.get("deps") == "maven":
+        # compile-time jars that the shipped distribution does not contain (annotations, provided scope): the Maven classpath of the project, resolved on a copy with the
+        # same build fixes as the Arodnap 0.1.0 run (targets/T/arodnap_prepare.sh, recipe key arodnap: jdk, --build-args)
+        ac = recipe(t).get("arodnap") or {}
+        margs = " ".join(shlex.quote(x) for x in re.findall(r"--build-args=(\S+)", ac.get("args", "")))
+        os.makedirs(f"{W}/deps", exist_ok=True)
+        dsrc = f"{W}/deps_src"
+        run(["rsync", "-a", root + "/", dsrc + "/"])
+        prep = f"{ROOT}/targets/{t}/arodnap_prepare.sh"
+        pre = "bash /scenario/arodnap_prepare.sh && " if os.path.exists(prep) else ""
+        inner = (f"cd /w && {pre}mvn -B -q -Dmaven.main.skip=true -Dmaven.test.skip=true -Dmaven.antrun.skip=true {margs} compile dependency:build-classpath -Dmdep.outputFile=target/cp.txt "
+                 f"-DfailIfNoCompatibleModules=false ; find /w -path '*/target/cp.txt' | xargs cat | tr ':' '\\n' | grep '[.]jar$' | sort -u > /deps/jars.list; wc -l /deps/jars.list")
+        os.makedirs(f"{ROOT}/.cache/m2", exist_ok=True)
+        dcmd = ["docker", "run", "--rm", "-e", f"JAVA_HOME=/usr/lib/jvm/java-{ac.get('jdk', '17')}-openjdk-amd64", "-v", f"{host_path(dsrc)}:/w", "-v", f"{host_path(W + '/deps')}:/deps",
+                "-v", f"{host_path(ROOT + '/.cache/m2')}:/root/.m2", "-v", f"{host_path(ROOT + '/targets/' + t)}:/scenario:ro", TOOL_IMAGE, "bash", "-c", inner]
+        log(f"{t}: Maven classpath of the project (compile-time jars); log {rdir}/deps.log")
+        with open(f"{rdir}/deps.log", "w") as lf:
+            subprocess.run(dcmd, stdout=lf, stderr=subprocess.STDOUT)
+        libs += ["--lib-list", "/deps/jars.list"]
+        extra_mounts = ["-v", f"{host_path(W + '/deps')}:/deps:ro", "-v", f"{host_path(ROOT + '/.cache/m2')}:/root/.m2:ro"]
+    ncmd = ["docker", "run", "--rm", "-v", f"{host_path(ROOT + '/lib')}:/sc:ro", "-v", f"{host_path(root)}:/orig:ro", "-v", f"{host_path(ROOT + '/pristine/' + t)}:/pristine:ro",
+            "-v", f"{host_path(W + '/b')}:/b"] + extra_mounts + env + [PAPER_IMAGE, "python3", "/sc/sc_paper_normalize.py", "--src", "/orig", "--out", f"/b/{t}"]
+    for r_ in cfg["roots"]:
+        ncmd += ["--root", r_]
+    if cfg.get("exclude_root_regex"):
+        ncmd += ["--exclude-root-regex", cfg["exclude_root_regex"]]
+    if cfg.get("exclude_lib_regex"):
+        ncmd += ["--exclude-lib-regex", cfg["exclude_lib_regex"]]
+    if cfg.get("release"):
+        ncmd += ["--release", str(cfg["release"])]
+    ncmd += libs
+    log(f"{t}: normalize for the paper pipeline; log {rdir}/normalize.log")
+    n0 = time.time()
+    with open(f"{rdir}/normalize.log", "w") as lf:
+        nr = subprocess.run(ncmd, stdout=lf, stderr=subprocess.STDOUT)
+    leaks = recipe(t)["leak_files"]
+    tool = f"arodnap paper version ({PAPER_COMMIT}), config bestconfig" + (f", VARIANT: + upstream commit {fix}" if fix else "")
+    summary = {"target": t, "tool": tool + (f", TRIAL on JDK {jdk} (the paper tool targets Java 11)" if jdk != "11" else ""), "jdk": jdk, "leak_files": leaks}
+
+    def finish(verdict, line, **kw):
+        summary.update(kw)
+        if verdict:
+            summary["verdict"] = verdict
+            line = f"{verdict}: {line}"
+        summary["line"] = line
+        json.dump(summary, open(f"{rdir}/summary.json", "w"), indent=1)
+        with open(f"{ROOT}/results/INDEX.md", "a") as f:
+            f.write(f"| {datetime.date.today()} | {t} | `{name}` | {line} |\n")
+        print(json.dumps(summary, indent=1))
+
+    if nr.returncode != 0:
+        why = " ".join(l.strip() for l in open(f"{rdir}/normalize.log") if l.strip())[-300:]
+        if cfg.get("version_mismatch") and jdk == "11":
+            finish("VERSION_MISMATCH", f"paper tool targets Java 11, the project does not: {cfg['version_mismatch']} (not a tool result); {why[:120]}", exit=nr.returncode, patch=None, patch_files=[])
+            sys.exit(1)
+        finish("NOT_RUN_NORMALIZE", f"normalized project does not compile with JDK 11 / lib jars (not a tool result); {why[:200]}", exit=nr.returncode, patch=None, patch_files=[])
+        sys.exit(1)
+    mp = json.load(open(f"{W}/b/{t}.map.json"))
+    if a.normalize_only:
+        print(open(f"{rdir}/normalize.log").read().strip())
+        return
+    jar = "/opt/arodnap_paper/code/arodnap/patch_materialization/RLPatcher-1.0-SNAPSHOT.jar"
+    inner = (f"cd /o && python3 /opt/arodnap_paper/code/arodnap/run_arodnap.py -b /b -r /o/tool_results/rlc -f /o/tool_results/rlfixer -p /o/tool_results/inference -c bestconfig > /o/paper.log 2>&1; rc=$?; "
+             f"R=/o/tool_results/rlc/Best_Config; [ -f /o/tool_results/rlc/Best_Config_ReRun/{t}.txt ] && R=/o/tool_results/rlc/Best_Config_ReRun; "
+             f"if [ $rc -eq 0 ]; then python3 /sc/sc_paper_bridge.py --rlc $R/{t}.txt --fixes /o/tool_results/rlfixer/Best_Config/fixes/{t}.txt --debug /o/tool_results/rlfixer/Best_Config/debug/{t}.txt "
+             f"--jar {jar} --out /o/materialization > /o/bridge.log 2>&1; fi; exit $rc")
+    pcmd = ["docker", "run", "--rm", "--name", cn, "--init", "-v", f"{host_path(tool_dir)}:/opt/arodnap_paper:ro", "-v", f"{host_path(ROOT + '/lib')}:/sc:ro", "-v", f"{host_path(W + '/b')}:/b",
+            "-v", f"{host_path(W + '/run')}:/o", "-w", "/o"] + env + [PAPER_IMAGE, "bash", "-c", inner]
+    log(f"{t}: paper pipeline (artifact code, bestconfig, JDK 11, no time limit); log {W}/run/paper.log")
+    t0 = time.time()
+    r = subprocess.run(pcmd, timeout=a.timeout or None)
+    wall = round(time.time() - t0, 1)
+    run(["cp", f"{W}/run/paper.log", f"{rdir}/arodnap.log"], check=False)
+    run(["rsync", "-a", f"{W}/run/tool_results/", f"{rdir}/out/"], check=False)
+    run(["rsync", "-a", f"{W}/run/materialization/", f"{rdir}/materialization/"], check=False)
+    run(["cp", f"{W}/run/bridge.log", f"{rdir}/bridge.log"], check=False)
+    try:
+        mat = json.load(open(f"{rdir}/materialization/materialization.json"))
+        summary["materialization"] = {k: v for k, v in mat.items() if k != "records"}
+    except (OSError, ValueError):
+        pass
+    patch = f"{rdir}/arodnap_paper.patch"
+    raw = make_patch(f"{W}/b/{t}", root, mp, patch)
+    touched = patch_files(patch) if raw.strip() else []
+    hit = [f for f in leaks if f in touched]
+    base = f"paper pipeline exit {r.returncode}, {wall} s, patch touches {len(touched)} file(s), leak file patched: {'yes' if hit else 'no'}"
+    why = ""
+    if r.returncode != 0 or not touched:
+        try:
+            why = " ".join(l.strip() for l in open(f"{rdir}/arodnap.log") if l.strip())[-300:]
+        except OSError:
+            pass
+    verdict = "FAIL_TOOL" if r.returncode != 0 else ("FAIL_NO_PATCH" if not touched else None)
+    finish(verdict, base + (f"; {why[:160]}" if why else ""), exit=r.returncode, wall_s=wall, normalize_s=round(t0 - n0, 1), patch=patch if touched else None, patch_files=touched,
+           leak_files_patched=hit, tool_failure=why or None)
+    if verdict:
+        sys.exit(1)
+    if a.evaluate:
+        a.patch, a.patched_dir, a.factor, a.max_triggers, a.tag, a.force = patch, None, 1.5, None, a.tag or "arodnap_paper", False
+        cmd_evaluate(a)
+
+
 def main():
     ap = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
     sp = ap.add_subparsers(dest="cmd", required=True)
     sp.add_parser("image").set_defaults(f=cmd_image)
     sp.add_parser("list").set_defaults(f=cmd_list)
+    sp.add_parser("arodnap-paper-image", help=f"build the tool image {PAPER_IMAGE} (paper version of Arodnap, Java 11)").set_defaults(f=cmd_arodnap_paper_image)
+    sp.add_parser("arodnap-image", help=f"build the tool image {TOOL_IMAGE} (Arodnap runs there, outside the target containers)").set_defaults(f=cmd_arodnap_image)
     for n, f in (("up", cmd_up), ("fetch", cmd_fetch), ("reset", cmd_reset), ("stop", cmd_stop), ("src-path", cmd_src_path)):
         p = sp.add_parser(n)
         p.add_argument("target")
@@ -503,12 +910,34 @@ def main():
     p.set_defaults(f=cmd_baseline)
     p = sp.add_parser("evaluate", help="patched source -> compile -> swap -> exhaustion run -> verdict")
     p.add_argument("target")
-    p.add_argument("--patched-dir", required=True)
+    p.add_argument("--patched-dir")
+    p.add_argument("--patch", help="unified diff against the source root (e.g. out/patches/arodnap.patch of `sc.py arodnap`); applied to a copy of src/<t> with `patch`")
     p.add_argument("--factor", type=float, default=1.5, help="trigger budget = max(factor x triggers to EMFILE of the reference, reference + 100); default factor 1.5")
     p.add_argument("--max-triggers", type=int)
     p.add_argument("--tag")
     p.add_argument("--force", action="store_true")
     p.set_defaults(f=cmd_evaluate)
+    p = sp.add_parser("arodnap", help="phase 1: run Arodnap (detector + patch generator) on a copy of src/<t> in the tool container; result in results/<t>/arodnap_<run>/")
+    p.add_argument("target")
+    p.add_argument("--jdk", choices=["11", "17", "21"], help="JAVA_HOME of the tool container: runs Arodnap AND compiles the project (Arodnap needs 17+); default recipe.json arodnap.jdk, else 17")
+    p.add_argument("--build-cmd", help="build command for the project (default recipe.json arodnap.build_cmd, else Arodnap detects Maven/Gradle/Ant), e.g. 'mvn -DskipTests compile'")
+    p.add_argument("--arodnap-args", help="extra arguments of `arodnap repair`, e.g. '--analysis-timeout 3600 --field-transformations all'")
+    p.add_argument("--timeout", type=float, default=0, help="wall clock limit of the whole tool run in seconds (0 = none)")
+    p.add_argument("--evaluate", action="store_true", help="phase 2 right after: evaluate --patch (needs the baseline reference)")
+    p.add_argument("--dist", help="with --ext: use this distribution directory instead of arodnap_ext/ (trial builds, e.g. another Checker Framework version in checker-framework/)")
+    p.add_argument("--xmx", help="with --ext: trial value for JAVA_TOOL_OPTIONS=-Xmx<value> (all JVMs of the run); the default is " + DEFAULT_XMX + " (decision 2026-12-15)")
+    p.add_argument("--ext", action="store_true", help="use the MELT version extension of Arodnap 0.1.0 (third_party/arodnap_ext, built by build.sh): -source/-target instead of --release; recipe arodnap.javac_options as extra javac options. Result is labelled 'arodnap 0.1.0 + MELT ext'")
+    p.add_argument("--tag")
+    p.set_defaults(f=cmd_arodnap)
+    p = sp.add_parser("arodnap-paper", help=f"phase 1 with the PAPER version of Arodnap (artifact code, bestconfig, Java 11, normalized project); result in results/<t>/arodnap_paper_<run>/")
+    p.add_argument("target")
+    p.add_argument("--timeout", type=float, default=0, help="wall clock limit of the pipeline run in seconds (0 = none)")
+    p.add_argument("--normalize-only", action="store_true", help="only build and compile-check the normalized project (no tool run)")
+    p.add_argument("--evaluate", action="store_true", help="phase 2 right after: evaluate --patch (needs the baseline reference)")
+    p.add_argument("--tag")
+    p.add_argument("--jdk", choices=["11", "17", "21"], default="11", help="TRIAL only: run the paper tool on another JDK (the paper targets Java 11); result name gets jdk<N>")
+    p.add_argument("--fix", choices=["b71006e", "b71006e_5e1cdd0"], help="VARIANT (not the paper version): add the files of that upstream commit on top of the artifact, see third_party/arodnap_paper_fix_<commit>/FIX.txt")
+    p.set_defaults(f=cmd_arodnap_paper)
     p = sp.add_parser("oracle", help="calibration: evaluate the upstream fix (targets/T/upstream_fix/fix.patch); expected verdict PASS")
     p.add_argument("target")
     p.add_argument("--tag")

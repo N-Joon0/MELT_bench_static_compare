@@ -1,5 +1,7 @@
 # MELT_bench_static_compare
 
+**Arodnap: read [ARODNAP_DECISIONS.md](ARODNAP_DECISIONS.md) first** (why it is here, which version, what was changed, what was not done).
+
 Test bench for comparing static analysis + automatic patch tools on real file-descriptor (FD) leaks of server software.
 
 For each of 6 targets (a real server in the buggy version) this directory gives you:
@@ -84,7 +86,7 @@ Do not edit `src/T` itself (it is the reference for the diff).
 
 All numbers are from the first `baseline` run on 2026-12-07 (Ubuntu 22.04 host, 512 CPUs). `EMFILE at` = leak triggers completed when the server reached the limit.
 
-The numbering has gaps on purpose: targets 2, 6 and 74 of the survey are not part of this release, because the tester is not calibrated on them yet (their upstream fix does not apply to the old source).
+The numbering has gaps: the six targets above are the released set of this repository. Further file-leak targets of `MELT_bench` (class 1 of `MELT_bench/docs/melt_bench_file.md`, 20 sessions) are being moved here one by one; each one is added by its own commit when it is ready (see "Publishing a target"). Definition files of a target are copied from `MELT_bench/scenarios/<t>`; `fetch.sh` paths are adapted to `/pristine`, `/cache`, `/sc`; the downloads of `recipe.json` come from `MELT_bench/targets.csv`. `scenario.json` may carry `"prepare"` (a script run once inside the container after the health check and before the first trigger, `prepare_timeout` seconds; a failure is BOOT_FAILED). `recipe.json` `run` may carry `ignore_server_died`, `emfile_only_verdict`, `min_budget_triggers` (for a trigger that restarts the server, where 20 concurrent sessions make most triggers fail and only "EMFILE reached or not" counts).
 
 ## Calibration with the upstream fixes (`sc.py oracle T`)
 `sc.py oracle T` evaluates the real upstream fix of the target (`targets/T/upstream_fix/fix.patch`, the main-source hunks of the fix commit, applied to a copy of the source with `patch -p1`).
@@ -100,6 +102,38 @@ A correct fix must give `PASS`; this is how we checked that the tester does not 
 | 82_HBase_6 | commit 554580f966 (HBASE-26533) | PASS | 1.96 -> -0.03 | 461, no EMFILE |
 
 The noise floor is about 0.1 fd/trigger with 8 sessions (client JVMs of the trigger come and go): that is why `PASS` allows 0.15 fd/trigger.
+
+## Detector + patch generator: Arodnap (`sc.py arodnap`)
+Arodnap (typetools/arodnap 0.1.0: Checker Framework Resource Leak Checker, then fixes of the leaks it finds) needs the **whole project source**, not only the leak file, and it runs the project's own build.
+It therefore runs **outside the target containers**, in its own tool container (`sc-arodnap:1`: JDK 11/17/21, Maven, Ant; it never starts a server). Only its patch goes into the normal container flow:
+```
+bash third_party/arodnap_ext/build.sh        # once: Arodnap v0.1.0 (pinned commit) + MELT_ext.diff -> arodnap_ext/ (needs network, JDK 21, Maven)
+python3 sc.py arodnap-image                  # once: builds sc-arodnap:1
+python3 sc.py arodnap 72 --ext               # phase 1: copy of src/T -> `arodnap repair` (JDK 17) -> results/T/arodnap_<run>/{arodnap.log, out/patches/arodnap.patch, out/report.json, summary.json}
+python3 sc.py evaluate 72 --patch results/72_IoTDB_2/arodnap_<run>/out/patches/arodnap.patch    # phase 2: unchanged compile-swap-exhaust flow
+python3 sc.py arodnap 72 --ext --evaluate    # both phases in one command
+```
+`--ext` is the main configuration: upstream `typetools/arodnap` v0.1.0 (`8ed3ffe`) plus `third_party/arodnap_ext/MELT_ext.diff` (JDK 11/17/21 compatibility only, see its README); the build is found in `arodnap_ext/` or in `SC_ARODNAP_EXT_HOME`. The heap is fixed at `-Xmx64g`.
+The command `sc.py arodnap-paper` belongs to a reference experiment with the tool of the paper artifact that exists only on the maintainer's disk: its files (`lib/sc_paper_*.py`, `image/Dockerfile.arodnap_paper`, `third_party/arodnap_paper*/`) and work dirs are not in this repository, so the command does not work here. `src/T` is never changed: Arodnap works on a copy in `arodnap_work/T/`. `evaluate --patch FILE` applies any unified diff
+(relative to the source root) to a copy of `src/T`, so the same call works for the patch of any other tool.
+
+**Environment fixes versus tool failures.** Arodnap needs JDK 17+, and the older projects do not all build with JDK 17 as they are. Fixes that only make the project build are kept per target and are applied to the **copy** only:
+`targets/T/arodnap_prepare.sh` (edits of pom files) and the key `arodnap` of `targets/T/recipe.json` (`jdk`, `args`: extra Arodnap/Maven arguments). They are listed in the table below.
+A failure **inside** the tool (its analysis, its transformations, its memory use) is not repaired: `summary.json` gets `verdict: FAIL_TOOL` (exit code not 0) or `FAIL_NO_PATCH` (exit 0, empty patch) and the first lines of the log in `tool_failure`.
+This failure counts as the result of that target ("the tool produced no patch"). If a patch exists, `evaluate --patch` gives the usual verdict.
+The Arodnap setting is its default (`--field-transformations resources`); a run with `off` or another setting is reported as an extra result, with the setting named.
+
+Arodnap runs have no time limit; the wall time of every run is recorded as it was (`wall_s` in `summary.json`).
+
+Runs of 2026-12-09 (512-CPU host; wall time depends on the machine and on the Maven cache, the first run of a target also downloads dependencies):
+
+| target | environment fixes (copy only) | Arodnap result | wall time |
+|---|---|---|---|
+| 7_Artemis_2 | `-proc:none` instead of the Error Prone flags, jaxb-api dependency in artemis-dto, modules `tests` and `examples` removed, `-Djavac-compiler-id=javac -Dmaven.antrun.skip=true -Dmaven.compiler.fork=true` | **FAIL_TOOL** with the default setting and with `--field-transformations off`: the code Arodnap itself transformed does not compile together (`cannot assign a value to final variable`, `connection has private access`, 11 errors in files that have nothing to do with the leak) | 5573 s (default), 5630 s (off) |
+| 25_Artemis_3 | modules `tests` and `examples` removed (prepare script), `-Dmaven.compiler.source=11 -Dmaven.compiler.target=11` | **FAIL_TOOL**: whole-program inference (WPI) ran out of memory (`OutOfMemoryError`, max memory 32 GB) | 2177 s |
+| 72_IoTDB_2 | spotless skipped, modules without a downloadable dependency removed (hive-connector, flink, spark, hadoop, cluster, ...) | patch for 37 files (25 of 723 reported leaks fixed), but **neither leak file is changed**; `evaluate --patch`: **FAIL_EMFILE** (growth 0.995 vs 0.997 fd/trigger, EMFILE at trigger 892 of 1326) | 34023 s (about 9.5 h) |
+| 82_HBase_6 | `-Dhadoop.profile=3.0` | **not runnable** yet: the Maven build needs `sun.nio.ch` / `sun.misc`, which `--release 8` and JDK 17 do not expose; not tried with `--add-exports` | build stops after 11 to 166 s |
+| 18_Hadoop_3, 24_CrateDB | not tried yet (Ant / Gradle) | | |
 
 ## Layout
 ```
@@ -120,3 +154,10 @@ The unused `aj` / `rm` branches of the copied `boot.sh` files (MELT_bench legs) 
 - `sc.py reset` deletes `work/T` and recreates it. `sc.py rm T --yes` removes only the container.
 - Optional: `SC_EMFILE_JDK_ROOT=<dir with 11L 17L 21L>` mounts patched JDKs (MELT_bench `tools/jdk-emfile`) that write an EMFILE note file; not needed.
 - In a Docker-in-Docker working container set `SC_HOST_ROOT` to the host path of this directory if the automatic detection fails.
+
+## Publishing a target (maintainers)
+`.gitignore` lists only generated, downloaded and local-only paths. A new `targets/T/` shows up as untracked in `git status`; commit it only when
+1. `sc.py fetch T` worked, the server boots with our settings (`prepare.sh` included) and the leak trigger works: `sc.py reset T` then `sc.py exhaust T --max-triggers 60` shows few failed triggers and a growing fd count. `sc.py baseline T` (EMFILE reached by the original jars, reproduced by the rebuilt unpatched jars) follows later and writes `results/T/reference.json`;
+2. `targets/T/` holds only definition files (no binaries, no file over 200 KB, no absolute `/root/...` path, every `.sh` passes `bash -n`, every `.json` parses);
+3. it is committed alone, with the issue id and the two EMFILE numbers in the message (`Add target T (issue): baseline control PASS, EMFILE at N (original) / M (rebuilt), 20 sessions`).
+A target whose baseline fails or is not run yet is left untracked. Downloads, extracted servers, `results/`, logs and the clone in `arodnap_ext/` are never tracked.

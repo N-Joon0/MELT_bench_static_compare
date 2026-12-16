@@ -1,0 +1,19 @@
+# Tool image of MELT_bench_static_compare: runs a static analysis + patch tool (Arodnap) on a COPY of a target's source tree, outside the target containers.
+# Not used to run any server. Build: `python3 sc.py arodnap-image` (image sc-arodnap:1).
+FROM ubuntu:22.04
+
+ENV DEBIAN_FRONTEND=noninteractive LANG=C.UTF-8 LC_ALL=C.UTF-8
+
+ARG APT_MIRROR=http://kr.archive.ubuntu.com/ubuntu
+RUN sed -i -E "s#https?://(archive|security)\.ubuntu\.com/ubuntu/?#${APT_MIRROR}/#g" /etc/apt/sources.list
+
+# Arodnap needs JDK 17 or newer. JDK 11 is there for projects whose build does not compile with a newer JDK; the target picks it with JAVA_HOME.
+RUN apt-get update \
+ && apt-get install -y --no-install-recommends \
+      openjdk-11-jdk-headless openjdk-17-jdk-headless openjdk-21-jdk-headless \
+      maven ant git patch python3 curl ca-certificates bash procps unzip zip rsync \
+ && rm -rf /var/lib/apt/lists/*
+
+# Maven repository cache is mounted at /root/.m2 by sc.py, the Arodnap distribution at /opt/arodnap (read-only), the project copy at /w.
+WORKDIR /w
+CMD ["sleep", "infinity"]
