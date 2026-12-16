@@ -1,0 +1,10 @@
+{
+  "num": 6,
+  "name": "6_Jena",
+  "lead_id": "R01-22",
+  "project": "Apache Jena (Fuseki)",
+  "batch": 1,
+  "jdk": "11",
+  "resource_class_final": "file",
+  "gc_reclaim": "불가"
+}

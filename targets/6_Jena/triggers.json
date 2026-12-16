@@ -1,0 +1,6 @@
+{"_comment": "6_Jena (JENA-1586): one trigger = create a TDB2 dataset through the admin API, then delete it (two requests, the delete is the main one). About 43 fds stay open per dataset.",
+ "triggers": [
+  {"id": "leak_dataset_cycle", "group": "leak", "adapter": "http", "events_per_trigger": 1, "spec": {"steps": [
+    {"method": "POST", "endpoint": "/$/datasets", "params": {"dbName": "leak{unique}", "dbType": "tdb2"}},
+    {"method": "DELETE", "endpoint": "/$/datasets/leak{unique}", "main": true}]}}
+]}

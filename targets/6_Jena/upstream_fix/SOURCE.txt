@@ -1,0 +1,3 @@
+Upstream fix of JENA-1586: apache/jena commit 5a51311bd5b4ab2daf2f9cb9bb8a42a9d372e325 (https://github.com/apache/jena/commit/5a51311b.patch, downloaded 2026-12-07).
+fix.patch.does_not_apply = its main-source hunks. It does NOT apply to jena-3.8.0 (the commit is based on a later master: FusekiBuildLib.java does not exist in 3.8.0, one import hunk of ActionDatasets fails),
+so Jena has no oracle (sc.py oracle 6 stops with "no upstream fix patch"). Hand-written partial fix tried 2026-12-07: shutdown() of the TDB2 storage + DatabaseConnection.internalExpel reduced the growth from 43 to 9.6 fd/trigger (verdict FAIL_EMFILE).

@@ -1,0 +1,11 @@
+{
+  "name": "6_Jena",
+  "issue_id": "JENA-1586 (Fuseki 3.8.0; datasets created and deleted through the admin API keep their TDB2 file handles)",
+  "port": 3030,
+  "health": {"kind": "http", "url": "http://127.0.0.1:3030/$/ping", "ok_codes": [200]},
+  "boot_script": "boot.sh",
+  "process_match": ["fuseki-server.jar"],
+  "triggers_file": "triggers.json",
+  "boot_timeout": 180,
+  "check_wait": 60
+}

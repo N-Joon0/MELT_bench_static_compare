@@ -1,0 +1,30 @@
+{
+  "num": 6,
+  "name": "6_Jena",
+  "issue": "JENA-1586",
+  "jdk": "11",
+  "resource_class": "file",
+  "melt_bench_commit": "177ab15",
+  "dist": {
+    "url": "https://archive.apache.org/dist/jena/binaries/apache-jena-fuseki-3.8.0.tar.gz",
+    "alg": "sha512",
+    "sha": "e4102e31c6fdead110a54aeaf65d54d78d225f931ef4f5cd6a0c4a75b66077f2160c7db99944df5167956104967f3830860d8f2910e406967c87ec562f1f2038",
+    "dir": "apache-jena-fuseki-3.8.0"
+  },
+  "source": {
+    "url": "https://archive.apache.org/dist/jena/source/jena-3.8.0-source-release.zip",
+    "checksum_alg": "sha512",
+    "checksum_url_suffix": ".sha512"
+  },
+  "leak_files": [
+    "jena-fuseki2/jena-fuseki-core/src/main/java/org/apache/jena/fuseki/mgt/ActionDatasets.java"
+  ],
+  "leak_fd_kind": "file",
+  "run": {
+    "sessions": 20,
+    "max_triggers": 3000,
+    "fd_limit": 1024,
+    "measure_cmdline_contains": null
+  },
+  "upstream_source_page": "https://archive.apache.org/dist/jena/source/jena-3.8.0-source-release.zip; tag https://github.com/apache/jena/tree/jena-3.8.0 [source archive jena-3.8.0-source-release.zip sha512 e6b0ee736a29959c4919da82db9d8838134a8352924184ddf8dcec3e8b5ac0aac1e472523e8c5ec8d4d60f6fbf25a15e0848dda6045f74c5e7843652b"
+}
