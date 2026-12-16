@@ -4,7 +4,7 @@
 
 Test bench for comparing static analysis + automatic patch tools on real file-descriptor (FD) leaks of server software.
 
-For each of 6 targets (a real server in the buggy version) this directory gives you:
+For each of 13 targets (a real server in the buggy version) this directory gives you:
 1. a container of its own (`sc_<number>_<name>`) with the right JDK,
 2. the shipped distribution and the **source code of the same version** (checksummed downloads),
 3. a **compile-and-swap** step: compile Java files of the source tree (original or patched) and put the classes into the shipped jars,
@@ -93,16 +93,23 @@ Do not edit `src/T` itself (it is the reference for the diff).
 ## Targets
 | # | target / issue | JDK | leak file | trigger | sessions | first baseline | upstream fix (calibration) |
 |---|---|---|---|---|---|---|---|
+| 2 | Artemis ARTEMIS-3105 | JDK 11 | `org/apache/activemq/artemis/core/persistence/impl/journal/LargeBody.java` | exec | 20 | EMFILE at 890 (rebuilt 897), 0.998 fd/trigger, 71 s (2026-12-15) | not checked |
+| 6 | Jena JENA-1586 | JDK 11 | `org/apache/jena/fuseki/mgt/ActionDatasets.java` | http | 20 | EMFILE at 21 (rebuilt 21), 4.015 fd/trigger, 10 s (2026-12-15) | not checked |
 | 7 | Artemis_2 ARTEMIS-739 | JDK 11 | `org/apache/activemq/artemis/core/persistence/impl/journal/LargeServerMessageImpl.java` | sidecar_java | 1 | EMFILE at 766 (rebuilt 766), 1.0 fd/trigger, 96 s | PASS |
+| 10 | Zeppelin ZEPPELIN-6256 | JDK 11 | `org/apache/zeppelin/interpreter/launcher/SparkInterpreterLauncher.java` | exec | 20 | EMFILE at 2418 (rebuilt 2381), 0.272 fd/trigger, 877 s (2026-12-15) | not checked |
+| 12 | Cassandra CASSANDRA-4571 | JDK 11 | `org/apache/cassandra/db/CollationController.java` | exec | 20 | EMFILE at 241 (rebuilt 240), 2.312 fd/trigger, 21 s (2026-12-15) | not checked |
+| 14 | Solr Solr 3.5.0 admin page keeps admin-extra.html open | JDK 11 | `org/apache/solr/handler/admin/ShowFileRequestHandler.java` | http | 20 | EMFILE at 742 (rebuilt 754), 1.032 fd/trigger, 14 s (2026-12-15) | not checked |
 | 18 | Hadoop_3 HADOOP-2098 | JDK 11 | `org/apache/hadoop/mapred/JobHistory.java` | exec | 8 | EMFILE at 630 (rebuilt 565), 1.529 fd/trigger, 207 s | PASS (hand port) |
 | 24 | CrateDB crate/crate#13027 | JDK 21 | `org/elasticsearch/monitor/os/OsProbe.java` | http | 1 | EMFILE at 215 (rebuilt 215), 4.0 fd/trigger, 241 s | PASS |
 | 25 | Artemis_3 ARTEMIS-3467 | JDK 11 | `org/apache/activemq/artemis/core/persistence/impl/journal/LargeBody.java` | exec | 8 | EMFILE at 745 (rebuilt 745), 1.0 fd/trigger, 155 s | PASS |
 | 72 | IoTDB_2 IOTDB-1574 | JDK 11 | `org/apache/iotdb/db/query/control/FileReaderManager.java` +1 | sidecar_java | 8 | EMFILE at 884 (rebuilt 888), 0.997 fd/trigger, 232 s | PASS |
+| 74 | Hive HIVE-24569 | JDK 11 | `org/apache/hadoop/hive/llap/log/LlapWrappedAppender.java` | sidecar_java | 20 | EMFILE at 498 (rebuilt 502), 0.986 fd/trigger, 13 s (2026-12-15) | not checked |
+| 80 | Artemis_4 Artemis 2.5.0 journal load: getPersistentSize opens the large-message file of every stored message and keeps it open | JDK 11 | `org/apache/activemq/artemis/core/persistence/impl/journal/LargeServerMessageImpl.java` | exec | 20 | EMFILE at 422 (rebuilt 342), 0.137 fd/trigger, 366 s (2026-12-15) | not checked |
 | 82 | HBase_6 HBASE-26533 | JDK 11 | `org/apache/hadoop/hbase/regionserver/StoreScanner.java` | sidecar_java | 8 | EMFILE at 307 (rebuilt 313), 1.957 fd/trigger, 76 s | PASS |
 
-All numbers are from the first `baseline` run on 2026-12-07 (Ubuntu 22.04 host, 512 CPUs). `EMFILE at` = leak triggers completed when the server reached the limit.
+The numbers of the first six targets are from the first `baseline` run on 2026-12-07, the others from 2026-12-15 (Ubuntu 22.04 host, 512 CPUs). `EMFILE at` = leak triggers completed when the server reached the limit.
 
-The numbering has gaps: the six targets above are the released set of this repository. Further file-leak targets of `MELT_bench` (class 1 of `MELT_bench/docs/melt_bench_file.md`, 20 sessions) are being moved here one by one; each one is added by its own commit when it is ready (see "Publishing a target"). Definition files of a target are copied from `MELT_bench/scenarios/<t>`; `fetch.sh` paths are adapted to `/pristine`, `/cache`, `/sc`; the downloads of `recipe.json` come from `MELT_bench/targets.csv`. `scenario.json` may carry `"prepare"` (a script run once inside the container after the health check and before the first trigger, `prepare_timeout` seconds; a failure is BOOT_FAILED). `recipe.json` `run` may carry `ignore_server_died`, `emfile_only_verdict`, `min_budget_triggers` (for a trigger that restarts the server, where 20 concurrent sessions make most triggers fail and only "EMFILE reached or not" counts).
+The numbering has gaps: the thirteen targets above are the released set of this repository (the first six have an upstream-fix calibration and Arodnap runs; the others are file-leak targets of `MELT_bench`, baseline numbers from 2026-12-15, calibration and Arodnap not run yet). Further file-leak targets of `MELT_bench` (class 1 of `MELT_bench/docs/melt_bench_file.md`, 20 sessions) are being moved here one by one; each one is added by its own commit when it is ready (see "Publishing a target"). Definition files of a target are copied from `MELT_bench/scenarios/<t>`; `fetch.sh` paths are adapted to `/pristine`, `/cache`, `/sc`; the downloads of `recipe.json` come from `MELT_bench/targets.csv`. `scenario.json` may carry `"prepare"` (a script run once inside the container after the health check and before the first trigger, `prepare_timeout` seconds; a failure is BOOT_FAILED). `recipe.json` `run` may carry `ignore_server_died`, `emfile_only_verdict`, `min_budget_triggers` (for a trigger that restarts the server, where 20 concurrent sessions make most triggers fail and only "EMFILE reached or not" counts).
 
 ## Calibration with the upstream fixes (`sc.py oracle T`)
 `sc.py oracle T` evaluates the real upstream fix of the target (`targets/T/upstream_fix/fix.patch`, the main-source hunks of the fix commit, applied to a copy of the source with `patch -p1`).
