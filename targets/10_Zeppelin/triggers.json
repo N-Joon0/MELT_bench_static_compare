@@ -1,0 +1,5 @@
+{"_comment": "10_Zeppelin (ZEPPELIN-6256): one trigger = trigger.sh inside the target container: REST restart of the Spark interpreter setting, then one run of a %spark paragraph; each launch of the Spark interpreter runs SparkInterpreterLauncher.detectSparkScalaVersion in the server JVM and leaves the spark-submit --version output file open (survey 1 fd per launch).",
+ "triggers": [
+  {"id": "leak_spark_launch", "group": "leak", "adapter": "exec", "timeout_s": 240, "events_per_trigger": 1,
+   "spec": {"ok_exit": [0], "cmd": ["bash", "/scenario/trigger.sh"]}}
+]}

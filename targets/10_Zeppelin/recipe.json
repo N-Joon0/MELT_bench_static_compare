@@ -1,0 +1,30 @@
+{
+  "num": 10,
+  "name": "10_Zeppelin",
+  "issue": "ZEPPELIN-6256",
+  "jdk": "11",
+  "resource_class": "file",
+  "melt_bench_commit": "177ab15",
+  "dist": {
+    "url": "https://archive.apache.org/dist/zeppelin/zeppelin-0.12.0/zeppelin-0.12.0-bin-all.tgz",
+    "dir": "zeppelin-0.12.0-bin-all",
+    "alg": "sha512",
+    "sha": "91b1eb4ff90b3345d6fab909c60c9ed51d0ace131608c942dc3a3e0d4fb3fd868b17325f4e6e2a2a23e3a75e46a60e96256f979b375a6b1f023fd12d4fd87609"
+  },
+  "source": {
+    "url": "https://archive.apache.org/dist/zeppelin/zeppelin-0.12.0/zeppelin-0.12.0.tgz",
+    "checksum_alg": "sha512",
+    "checksum_url_suffix": ".sha512"
+  },
+  "leak_files": [
+    "zeppelin-zengine/src/main/java/org/apache/zeppelin/interpreter/launcher/SparkInterpreterLauncher.java"
+  ],
+  "leak_fd_kind": "file",
+  "run": {
+    "sessions": 20,
+    "max_triggers": 3000,
+    "fd_limit": 1024,
+    "measure_cmdline_contains": null
+  },
+  "upstream_source_page": "https://github.com/apache/zeppelin/tree/v0.12.0"
+}
