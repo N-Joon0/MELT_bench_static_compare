@@ -1,0 +1,10 @@
+{
+  "num": 2,
+  "name": "2_Artemis",
+  "lead_id": "R01-02",
+  "project": "Apache ActiveMQ Artemis",
+  "batch": 1,
+  "jdk": "11",
+  "resource_class_final": "file",
+  "gc_reclaim": "불가"
+}

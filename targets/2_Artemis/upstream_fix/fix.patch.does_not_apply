@@ -1,0 +1,431 @@
+diff --git a/artemis-protocols/artemis-amqp-protocol/src/main/java/org/apache/activemq/artemis/protocol/amqp/broker/AMQPLargeMessage.java b/artemis-protocols/artemis-amqp-protocol/src/main/java/org/apache/activemq/artemis/protocol/amqp/broker/AMQPLargeMessage.java
+index 171a27570f7..771e745402e 100644
+--- a/artemis-protocols/artemis-amqp-protocol/src/main/java/org/apache/activemq/artemis/protocol/amqp/broker/AMQPLargeMessage.java
++++ b/artemis-protocols/artemis-amqp-protocol/src/main/java/org/apache/activemq/artemis/protocol/amqp/broker/AMQPLargeMessage.java
+@@ -150,7 +150,7 @@ public void openLargeMessage() throws Exception {
+    }
+ 
+    public void closeLargeMessage() throws Exception {
+-      largeBody.releaseResources(false);
++      largeBody.releaseResources(false, true);
+       parsingData.freeDirectBuffer();
+       parsingData = null;
+    }
+@@ -443,8 +443,8 @@ public void setPaged() {
+    }
+ 
+    @Override
+-   public void releaseResources(boolean sync) {
+-      largeBody.releaseResources(sync);
++   public void releaseResources(boolean sync, boolean sendEvent) {
++      largeBody.releaseResources(sync, sendEvent);
+ 
+    }
+ 
+@@ -526,7 +526,7 @@ public Message copy(final long newID, boolean isDLQOrExpiry) {
+          }
+ 
+          largeBody.copyInto(copy, bufferNewHeader, place.intValue());
+-         copy.releaseResources(true);
++         copy.releaseResources(true, true);
+          return copy;
+ 
+       } catch (Exception e) {
+diff --git a/artemis-protocols/artemis-stomp-protocol/src/main/java/org/apache/activemq/artemis/core/protocol/stomp/StompSession.java b/artemis-protocols/artemis-stomp-protocol/src/main/java/org/apache/activemq/artemis/core/protocol/stomp/StompSession.java
+index 7aba86e923b..8cdc9de769e 100644
+--- a/artemis-protocols/artemis-stomp-protocol/src/main/java/org/apache/activemq/artemis/core/protocol/stomp/StompSession.java
++++ b/artemis-protocols/artemis-stomp-protocol/src/main/java/org/apache/activemq/artemis/core/protocol/stomp/StompSession.java
+@@ -380,7 +380,7 @@ public void sendInternalLarge(CoreMessage message, boolean direct) throws Except
+ 
+       largeMessage.addBytes(bytes);
+ 
+-      largeMessage.releaseResources(true);
++      largeMessage.releaseResources(true, true);
+ 
+       largeMessage.toMessage().putLongProperty(Message.HDR_LARGE_BODY_SIZE, bytes.length);
+ 
+diff --git a/artemis-server/src/main/java/org/apache/activemq/artemis/core/persistence/StorageManager.java b/artemis-server/src/main/java/org/apache/activemq/artemis/core/persistence/StorageManager.java
+index a35d2a934ec..48e44542c34 100644
+--- a/artemis-server/src/main/java/org/apache/activemq/artemis/core/persistence/StorageManager.java
++++ b/artemis-server/src/main/java/org/apache/activemq/artemis/core/persistence/StorageManager.java
+@@ -272,6 +272,8 @@ public String getExtension() {
+     */
+    SequentialFile createFileForLargeMessage(long messageID, LargeMessageExtension extension);
+ 
++   void largeMessageClosed(LargeServerMessage largeServerMessage) throws ActiveMQException;
++
+    void deleteLargeMessageBody(LargeServerMessage largeServerMessage) throws ActiveMQException;
+ 
+    default SequentialFile createFileForLargeMessage(long messageID, boolean durable) {
+diff --git a/artemis-server/src/main/java/org/apache/activemq/artemis/core/persistence/impl/journal/JournalStorageManager.java b/artemis-server/src/main/java/org/apache/activemq/artemis/core/persistence/impl/journal/JournalStorageManager.java
+index 735ffcc3493..b21e86831ad 100644
+--- a/artemis-server/src/main/java/org/apache/activemq/artemis/core/persistence/impl/journal/JournalStorageManager.java
++++ b/artemis-server/src/main/java/org/apache/activemq/artemis/core/persistence/impl/journal/JournalStorageManager.java
+@@ -449,6 +449,18 @@ public long storePendingLargeMessage(final long messageID) throws Exception {
+       }
+    }
+ 
++   @Override
++   public void largeMessageClosed(LargeServerMessage largeServerMessage) throws ActiveMQException {
++      readLock();
++      try {
++         if (isReplicated()) {
++            replicator.largeMessageClosed(largeServerMessage.toMessage().getMessageID(), JournalStorageManager.this);
++         }
++      } finally {
++         readUnLock();
++      }
++   }
++
+    @Override
+    public void deleteLargeMessageBody(final LargeServerMessage largeServerMessage) throws ActiveMQException {
+       synchronized (largeServerMessage) {
+diff --git a/artemis-server/src/main/java/org/apache/activemq/artemis/core/persistence/impl/journal/LargeBody.java b/artemis-server/src/main/java/org/apache/activemq/artemis/core/persistence/impl/journal/LargeBody.java
+index 4b1f020f0dc..a2e42731225 100644
+--- a/artemis-server/src/main/java/org/apache/activemq/artemis/core/persistence/impl/journal/LargeBody.java
++++ b/artemis-server/src/main/java/org/apache/activemq/artemis/core/persistence/impl/journal/LargeBody.java
+@@ -116,7 +116,7 @@ public void clearFile() {
+    public synchronized void deleteFile() {
+       try {
+          validateFile();
+-         releaseResources(false);
++         releaseResources(false, false);
+          storageManager.deleteLargeMessageBody(message);
+       } catch (Exception e) {
+          storageManager.criticalError(e);
+@@ -303,13 +303,20 @@ public int getBodyBufferSize() {
+       }
+    }
+ 
+-   public synchronized void releaseResources(boolean sync) {
++   /**
++    * sendEvent means it's a close happening from end of write largemessage.
++    * While reading the largemessage we don't need (and shouldn't inform the backup
++    */
++   public synchronized void releaseResources(boolean sync, boolean sendEvent) {
+       if (file != null && file.isOpen()) {
+          try {
+             if (sync) {
+                file.sync();
+             }
+             file.close(false, false);
++            if (sendEvent) {
++               storageManager.largeMessageClosed(message);
++            }
+          } catch (Exception e) {
+             ActiveMQServerLogger.LOGGER.largeMessageErrorReleasingResources(e);
+          }
+diff --git a/artemis-server/src/main/java/org/apache/activemq/artemis/core/persistence/impl/journal/LargeServerMessageImpl.java b/artemis-server/src/main/java/org/apache/activemq/artemis/core/persistence/impl/journal/LargeServerMessageImpl.java
+index 2ee61148f6d..6809808b5a3 100644
+--- a/artemis-server/src/main/java/org/apache/activemq/artemis/core/persistence/impl/journal/LargeServerMessageImpl.java
++++ b/artemis-server/src/main/java/org/apache/activemq/artemis/core/persistence/impl/journal/LargeServerMessageImpl.java
+@@ -63,7 +63,7 @@ private static Message asLargeMessage(Message message, StorageManager storageMan
+       ActiveMQBuffer buffer = coreMessage.getReadOnlyBodyBuffer();
+       final int readableBytes = buffer.readableBytes();
+       lsm.addBytes(buffer);
+-      lsm.releaseResources(true);
++      lsm.releaseResources(true, true);
+       lsm.toMessage().putLongProperty(Message.HDR_LARGE_BODY_SIZE, readableBytes);
+       return lsm.toMessage();
+    }
+@@ -254,9 +254,9 @@ public int getMemoryEstimate() {
+    }
+ 
+    @Override
+-   public void releaseResources(boolean sync) {
++   public void releaseResources(boolean sync, boolean sendEvent) {
+       synchronized (largeBody) {
+-         largeBody.releaseResources(sync);
++         largeBody.releaseResources(sync, sendEvent);
+       }
+    }
+ 
+@@ -293,7 +293,7 @@ public Message copy(final long newID) {
+       try {
+          LargeServerMessage newMessage = storageManager.createLargeMessage(newID, this);
+          largeBody.copyInto(newMessage);
+-         newMessage.releaseResources(true);
++         newMessage.releaseResources(true, true);
+          return newMessage.toMessage();
+ 
+       } catch (Exception e) {
+diff --git a/artemis-server/src/main/java/org/apache/activemq/artemis/core/persistence/impl/journal/LargeServerMessageInSync.java b/artemis-server/src/main/java/org/apache/activemq/artemis/core/persistence/impl/journal/LargeServerMessageInSync.java
+index 62d5365e3da..dbf24807a93 100644
+--- a/artemis-server/src/main/java/org/apache/activemq/artemis/core/persistence/impl/journal/LargeServerMessageInSync.java
++++ b/artemis-server/src/main/java/org/apache/activemq/artemis/core/persistence/impl/journal/LargeServerMessageInSync.java
+@@ -96,11 +96,11 @@ public synchronized Message setMessageID(long id) {
+    }
+ 
+    @Override
+-   public synchronized void releaseResources(boolean sync) {
++   public synchronized void releaseResources(boolean sync, boolean sendEvent) {
+       if (logger.isTraceEnabled()) {
+          logger.trace("release resources called on " + mainLM, new Exception("trace"));
+       }
+-      mainLM.releaseResources(sync);
++      mainLM.releaseResources(sync, sendEvent);
+       if (appendFile != null && appendFile.isOpen()) {
+          try {
+             appendFile.close();
+diff --git a/artemis-server/src/main/java/org/apache/activemq/artemis/core/persistence/impl/nullpm/NullStorageLargeServerMessage.java b/artemis-server/src/main/java/org/apache/activemq/artemis/core/persistence/impl/nullpm/NullStorageLargeServerMessage.java
+index 69ea514b8ae..68c7f888823 100644
+--- a/artemis-server/src/main/java/org/apache/activemq/artemis/core/persistence/impl/nullpm/NullStorageLargeServerMessage.java
++++ b/artemis-server/src/main/java/org/apache/activemq/artemis/core/persistence/impl/nullpm/NullStorageLargeServerMessage.java
+@@ -38,7 +38,7 @@ class NullStorageLargeServerMessage extends CoreMessage implements CoreLargeServ
+    }
+ 
+    @Override
+-   public void releaseResources(boolean sync) {
++   public void releaseResources(boolean sync, boolean sendEvent) {
+    }
+ 
+    @Override
+diff --git a/artemis-server/src/main/java/org/apache/activemq/artemis/core/persistence/impl/nullpm/NullStorageManager.java b/artemis-server/src/main/java/org/apache/activemq/artemis/core/persistence/impl/nullpm/NullStorageManager.java
+index d1783b2f228..83750603472 100644
+--- a/artemis-server/src/main/java/org/apache/activemq/artemis/core/persistence/impl/nullpm/NullStorageManager.java
++++ b/artemis-server/src/main/java/org/apache/activemq/artemis/core/persistence/impl/nullpm/NullStorageManager.java
+@@ -607,6 +607,11 @@ public void deleteLargeMessageBody(LargeServerMessage largeServerMessage) throws
+ 
+    }
+ 
++   @Override
++   public void largeMessageClosed(LargeServerMessage largeServerMessage) throws ActiveMQException {
++
++   }
++
+    @Override
+    public boolean addToPage(PagingStore store,
+                             Message msg,
+diff --git a/artemis-server/src/main/java/org/apache/activemq/artemis/core/protocol/core/ServerSessionPacketHandler.java b/artemis-server/src/main/java/org/apache/activemq/artemis/core/protocol/core/ServerSessionPacketHandler.java
+index 97d29636173..aea354ade0b 100644
+--- a/artemis-server/src/main/java/org/apache/activemq/artemis/core/protocol/core/ServerSessionPacketHandler.java
++++ b/artemis-server/src/main/java/org/apache/activemq/artemis/core/protocol/core/ServerSessionPacketHandler.java
+@@ -1035,7 +1035,7 @@ private void sendContinuations(final int packetSize,
+          currentLargeMessage.addBytes(body);
+ 
+          if (!continues) {
+-            currentLargeMessage.releaseResources(true);
++            currentLargeMessage.releaseResources(true, true);
+ 
+             if (messageBodySize >= 0) {
+                currentLargeMessage.toMessage().putLongProperty(Message.HDR_LARGE_BODY_SIZE, messageBodySize);
+diff --git a/artemis-server/src/main/java/org/apache/activemq/artemis/core/protocol/core/impl/wireformat/ReplicationLargeMessageEndMessage.java b/artemis-server/src/main/java/org/apache/activemq/artemis/core/protocol/core/impl/wireformat/ReplicationLargeMessageEndMessage.java
+index a9be86a4cfc..2c1d808ace2 100644
+--- a/artemis-server/src/main/java/org/apache/activemq/artemis/core/protocol/core/impl/wireformat/ReplicationLargeMessageEndMessage.java
++++ b/artemis-server/src/main/java/org/apache/activemq/artemis/core/protocol/core/impl/wireformat/ReplicationLargeMessageEndMessage.java
+@@ -24,31 +24,38 @@ public class ReplicationLargeMessageEndMessage extends PacketImpl {
+ 
+    long messageId;
+    long pendingRecordId;
++   /**
++    * True = delete file, False = close file
++    */
++   private boolean isDelete;
+ 
+    public ReplicationLargeMessageEndMessage() {
+       super(PacketImpl.REPLICATION_LARGE_MESSAGE_END);
+    }
+ 
+-   public ReplicationLargeMessageEndMessage(final long messageId, final long pendingRecordId) {
++   public ReplicationLargeMessageEndMessage(final long messageId, final long pendingRecordId, final boolean isDelete) {
+       this();
+       this.messageId = messageId;
+       //we use negative value to indicate that this id is pre-generated by live node
+       //so that it won't be generated at backup.
+       //see https://issues.apache.org/jira/browse/ARTEMIS-1221
+       this.pendingRecordId = -pendingRecordId;
++      this.isDelete = isDelete;
+    }
+ 
+    @Override
+    public int expectedEncodeSize() {
+       return PACKET_HEADERS_SIZE +
+          DataConstants.SIZE_LONG + // buffer.writeLong(messageId)
+-         DataConstants.SIZE_LONG; // buffer.writeLong(pendingRecordId);
++         DataConstants.SIZE_LONG + // buffer.writeLong(pendingRecordId);
++         DataConstants.SIZE_BOOLEAN; // buffer.writeBoolean(isDelete);
+    }
+ 
+    @Override
+    public void encodeRest(final ActiveMQBuffer buffer) {
+       buffer.writeLong(messageId);
+       buffer.writeLong(pendingRecordId);
++      buffer.writeBoolean(isDelete);
+    }
+ 
+    @Override
+@@ -57,6 +64,9 @@ public void decodeRest(final ActiveMQBuffer buffer) {
+       if (buffer.readableBytes() >= DataConstants.SIZE_LONG) {
+          pendingRecordId = buffer.readLong();
+       }
++      if (buffer.readableBytes() >= DataConstants.SIZE_BOOLEAN) {
++         isDelete = buffer.readBoolean();
++      }
+    }
+ 
+    /**
+@@ -70,6 +80,7 @@ public long getMessageId() {
+    public int hashCode() {
+       final int prime = 31;
+       int result = super.hashCode();
++      result = prime * result + (isDelete ? 1231 : 1237);
+       result = prime * result + (int) (messageId ^ (messageId >>> 32));
+       return result;
+    }
+@@ -77,7 +88,7 @@ public int hashCode() {
+    @Override
+    public String toString() {
+       return "ReplicationLargeMessageEndMessage{" +
+-         "messageId=" + messageId +
++         "messageId=" + messageId + ", isDelete=" + isDelete +
+          '}';
+    }
+ 
+@@ -92,10 +103,19 @@ public boolean equals(Object obj) {
+       ReplicationLargeMessageEndMessage other = (ReplicationLargeMessageEndMessage) obj;
+       if (messageId != other.messageId)
+          return false;
++      if (isDelete != other.isDelete)
++         return false;
+       return true;
+    }
+ 
+    public long getPendingRecordId() {
+       return pendingRecordId;
+    }
++
++   /**
++    * @return the isDelete
++    */
++   public boolean isDelete() {
++      return isDelete;
++   }
+ }
+diff --git a/artemis-server/src/main/java/org/apache/activemq/artemis/core/replication/ReplicatedLargeMessage.java b/artemis-server/src/main/java/org/apache/activemq/artemis/core/replication/ReplicatedLargeMessage.java
+index d63167fe9cc..fdcd80834ae 100644
+--- a/artemis-server/src/main/java/org/apache/activemq/artemis/core/replication/ReplicatedLargeMessage.java
++++ b/artemis-server/src/main/java/org/apache/activemq/artemis/core/replication/ReplicatedLargeMessage.java
+@@ -38,9 +38,9 @@ public interface ReplicatedLargeMessage {
+    Message setMessageID(long id);
+ 
+    /**
+-    * @see org.apache.activemq.artemis.core.server.LargeServerMessage#releaseResources(boolean)
++    * @see org.apache.activemq.artemis.core.server.LargeServerMessage#releaseResources(boolean,boolean)
+     */
+-   void releaseResources(boolean sync);
++   void releaseResources(boolean sync, boolean sendEvent);
+ 
+    /**
+     * @see org.apache.activemq.artemis.core.server.LargeServerMessage#deleteFile()
+diff --git a/artemis-server/src/main/java/org/apache/activemq/artemis/core/replication/ReplicationEndpoint.java b/artemis-server/src/main/java/org/apache/activemq/artemis/core/replication/ReplicationEndpoint.java
+index 17294760e23..debdfb1435a 100644
+--- a/artemis-server/src/main/java/org/apache/activemq/artemis/core/replication/ReplicationEndpoint.java
++++ b/artemis-server/src/main/java/org/apache/activemq/artemis/core/replication/ReplicationEndpoint.java
+@@ -346,7 +346,7 @@ public synchronized void stop() throws Exception {
+       }
+ 
+       for (ReplicatedLargeMessage largeMessage : largeMessages.values()) {
+-         largeMessage.releaseResources(true);
++         largeMessage.releaseResources(true, false);
+       }
+       largeMessages.clear();
+ 
+@@ -615,22 +615,29 @@ private void handleLargeMessageEnd(final ReplicationLargeMessageEndMessage packe
+       if (logger.isTraceEnabled()) {
+          logger.trace("handleLargeMessageEnd on " + packet.getMessageId());
+       }
+-      final ReplicatedLargeMessage message = lookupLargeMessage(packet.getMessageId(), true, false);
++      final ReplicatedLargeMessage message = lookupLargeMessage(packet.getMessageId(), packet.isDelete(), false);
+       if (message != null) {
+          message.setPendingRecordID(packet.getPendingRecordId());
+-         executor.execute(new Runnable() {
+-            @Override
+-            public void run() {
+-               try {
+-                  if (logger.isTraceEnabled()) {
+-                     logger.trace("Deleting LargeMessage " + packet.getMessageId() + " on the executor @ handleLargeMessageEnd");
++         if (!packet.isDelete()) {
++            if (logger.isTraceEnabled()) {
++               logger.trace("Closing LargeMessage " + packet.getMessageId() + " on the executor @ handleLargeMessageEnd");
++            }
++            message.releaseResources(true, false);
++         } else {
++            executor.execute(new Runnable() {
++               @Override
++               public void run() {
++                  try {
++                     if (logger.isTraceEnabled()) {
++                        logger.trace("Deleting LargeMessage " + packet.getMessageId() + " on the executor @ handleLargeMessageEnd");
++                     }
++                     message.deleteFile();
++                  } catch (Exception e) {
++                     ActiveMQServerLogger.LOGGER.errorDeletingLargeMessage(e, packet.getMessageId());
+                   }
+-                  message.deleteFile();
+-               } catch (Exception e) {
+-                  ActiveMQServerLogger.LOGGER.errorDeletingLargeMessage(e, packet.getMessageId());
+                }
+-            }
+-         });
++            });
++         }
+       }
+    }
+ 
+@@ -903,4 +910,11 @@ public void setBackupQuorum(SharedNothingBackupQuorum backupQuorum) {
+    public void setExecutor(Executor executor2) {
+       this.executor = executor2;
+    }
++
++   /**
++    * This is for tests basically, do not use it as its API is not guaranteed for future usage.
++    */
++   public ConcurrentMap<Long, ReplicatedLargeMessage> getLargeMessages() {
++      return largeMessages;
++   }
+ }
+diff --git a/artemis-server/src/main/java/org/apache/activemq/artemis/core/replication/ReplicationManager.java b/artemis-server/src/main/java/org/apache/activemq/artemis/core/replication/ReplicationManager.java
+index 6554cc84467..9a2d6294650 100644
+--- a/artemis-server/src/main/java/org/apache/activemq/artemis/core/replication/ReplicationManager.java
++++ b/artemis-server/src/main/java/org/apache/activemq/artemis/core/replication/ReplicationManager.java
+@@ -256,7 +256,13 @@ public void largeMessageBegin(final long messageId) {
+    public void largeMessageDelete(final Long messageId, JournalStorageManager storageManager) {
+       if (enabled) {
+          long pendingRecordID = storageManager.generateID();
+-         sendReplicatePacket(new ReplicationLargeMessageEndMessage(messageId, pendingRecordID));
++         sendReplicatePacket(new ReplicationLargeMessageEndMessage(messageId, pendingRecordID, true));
++      }
++   }
++
++   public void largeMessageClosed(final Long messageId, JournalStorageManager storageManager) {
++      if (enabled) {
++         sendReplicatePacket(new ReplicationLargeMessageEndMessage(messageId, -1, false));
+       }
+    }
+ 
+diff --git a/artemis-server/src/main/java/org/apache/activemq/artemis/core/server/LargeServerMessage.java b/artemis-server/src/main/java/org/apache/activemq/artemis/core/server/LargeServerMessage.java
+index 6375f3b2c17..b2d3aefeda0 100644
+--- a/artemis-server/src/main/java/org/apache/activemq/artemis/core/server/LargeServerMessage.java
++++ b/artemis-server/src/main/java/org/apache/activemq/artemis/core/server/LargeServerMessage.java
+@@ -52,7 +52,7 @@ default void addBytes(ActiveMQBuffer bytes) throws Exception {
+     * Close the files if opened
+     */
+    @Override
+-   void releaseResources(boolean sync);
++   void releaseResources(boolean sync, boolean sendEvent);
+ 
+    @Override
+    void deleteFile() throws Exception;
+diff --git a/artemis-server/src/main/java/org/apache/activemq/artemis/core/server/impl/ServerConsumerImpl.java b/artemis-server/src/main/java/org/apache/activemq/artemis/core/server/impl/ServerConsumerImpl.java
+index a3b3ac75104..15864db0206 100644
+--- a/artemis-server/src/main/java/org/apache/activemq/artemis/core/server/impl/ServerConsumerImpl.java
++++ b/artemis-server/src/main/java/org/apache/activemq/artemis/core/server/impl/ServerConsumerImpl.java
+@@ -1418,7 +1418,7 @@ public void finish() throws Exception {
+                context = null;
+             }
+ 
+-            largeMessage.releaseResources(false);
++            largeMessage.releaseResources(false, false);
+ 
+             largeMessage.toMessage().usageDown();
+ 

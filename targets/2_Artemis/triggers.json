@@ -1,0 +1,7 @@
+{"_comment": "2_Artemis (ARTEMIS-3105, replicated HA pair): one trigger = `artemis producer` (core protocol) sends one 1 MB message (above the 100 KiB large-message threshold) to queue q1 on the LIVE broker, nobody consumes; the BACKUP receives it by replication (ReplicationEndpoint.handleLargeMessageWrite -> LargeBody.addBytes -> file.open) and never closes the file. The leaking JVM is the backup. The CLI runs from the client instance of the pristine distribution inside the target container.",
+ "triggers": [
+  {"id": "leak_large_replicated", "group": "leak", "adapter": "exec", "timeout_s": 120, "events_per_trigger": 1,
+   "spec": {"cmd": ["/work/run/client/bin/artemis", "producer", "--destination", "queue://q1", "--message-count", "1", "--message-size", "1000000", "--user", "admin", "--password", "admin",
+                    "--url", "tcp://127.0.0.1:61616", "--silent"],
+            "env": {"JAVA_HOME": "/usr/lib/jvm/java-11-openjdk-amd64"}}}
+]}

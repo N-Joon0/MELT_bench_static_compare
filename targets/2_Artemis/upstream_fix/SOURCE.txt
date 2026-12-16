@@ -1,0 +1,2 @@
+Upstream fix of ARTEMIS-3105: apache/activemq-artemis commit 9c5ec1b07c (https://github.com/apache/activemq-artemis/commit/9c5ec1b07c.patch, downloaded 2026-12-07).
+fix.patch.does_not_apply = its main-source hunks (16 files, an API refactor of the large-message / replication code). It does not apply cleanly to 2.16.0 (dry-run exit 1), so 2_Artemis has no oracle.

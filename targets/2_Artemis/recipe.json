@@ -1,0 +1,30 @@
+{
+  "num": 2,
+  "name": "2_Artemis",
+  "issue": "ARTEMIS-3105",
+  "jdk": "11",
+  "resource_class": "file",
+  "melt_bench_commit": "177ab15",
+  "dist": {
+    "url": "https://archive.apache.org/dist/activemq/activemq-artemis/2.16.0/apache-artemis-2.16.0-bin.tar.gz",
+    "alg": "sha512",
+    "sha": "4990a6b742b08bff6a4c7b310d2610565b08a2a02e1a7aec065460d16f8a6fe3d4fe91a8040839f93d7c2eab09fd6a79848fb130f9820559ee3e81dcf8d51ead",
+    "dir": "apache-artemis-2.16.0"
+  },
+  "source": {
+    "url": "https://archive.apache.org/dist/activemq/activemq-artemis/2.16.0/apache-artemis-2.16.0-source-release.zip",
+    "checksum_alg": "sha512",
+    "checksum_url_suffix": ".sha512"
+  },
+  "leak_files": [
+    "artemis-server/src/main/java/org/apache/activemq/artemis/core/persistence/impl/journal/LargeBody.java"
+  ],
+  "leak_fd_kind": "file",
+  "run": {
+    "sessions": 20,
+    "max_triggers": 3000,
+    "fd_limit": 1024,
+    "measure_cmdline_contains": "/backup"
+  },
+  "upstream_source_page": "https://archive.apache.org/dist/activemq/activemq-artemis/2.16.0/apache-artemis-2.16.0-source-release.zip (sha512 cc569e7409ebb357881d49842a8e06bcf77aec21a3932064be1b2a0f19bc83ca55122d63ba4b0a8de5078e0296685e237df63918a87a83502f362661745aef5a, full match); tag https://github.com/apache/activemq-arte"
+}
