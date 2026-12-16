@@ -1,0 +1,11 @@
+{
+  "name": "74_Hive",
+  "issue_id": "HIVE-24569 (Hive 3.1.2 LLAP daemon, fixed in 3.1.3 by HIVE-24747)",
+  "port": 15001,
+  "health": {"kind": "tcp", "port": 15001},
+  "boot_script": "boot.sh",
+  "process_match": ["hive.llap.daemon.impl.LlapDaemon"],
+  "triggers_file": "triggers.json",
+  "boot_timeout": 240,
+  "check_wait": 90
+}

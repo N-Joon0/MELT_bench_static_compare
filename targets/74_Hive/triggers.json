@@ -1,0 +1,17 @@
+{
+  "_comment": "74_Hive (HIVE-24569): one trigger = submitWork of a one-fragment Tez vertex (SleepProcessor 20 s) with a fresh queryId, 3 s later queryComplete for it (what the Tez AM / HiveServer2 sends). queryComplete purges the per-query log appender and kills the fragment; the killed fragment thread logs on the same queryId and creates a new appender file nothing purges. Own client of the LLAP protobuf protocol, as in the survey.",
+  "triggers": [
+    {
+      "id": "leak_late_log_event",
+      "group": "leak",
+      "adapter": "sidecar_java",
+      "timeout_s": 60,
+      "events_per_trigger": 1,
+      "spec": {
+        "driver": "LlapDriver",
+        "cp": ["base/apache-hive-3.1.2-bin/lib/*.jar", "base/apache-hive-3.1.2-bin/ext/tez/*.jar", "base/apache-hive-3.1.2-bin/ext/hadoop/*.jar"],
+        "args": [3000, 20000]
+      }
+    }
+  ]
+}

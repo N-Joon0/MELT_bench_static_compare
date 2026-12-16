@@ -1,0 +1,13 @@
+<?xml version="1.0"?>
+<configuration>
+  <property><name>hive.llap.daemon.service.hosts</name><value>localhost</value></property>
+  <property><name>hive.llap.daemon.work.dirs</name><value>/work/llap-local</value></property>
+  <property><name>hive.llap.daemon.logger</name><value>query-routing</value></property>
+  <property><name>hive.llap.daemon.num.executors</name><value>8</value></property>
+  <property><name>hive.llap.daemon.memory.per.instance.mb</name><value>2048</value></property>
+  <property><name>hive.llap.io.enabled</name><value>false</value></property>
+  <property><name>hive.llap.io.memory.size</name><value>0</value></property>
+  <property><name>hive.llap.daemon.rpc.port</name><value>15001</value></property>
+  <!-- RM's rm-all.jar (boot class path) carries its own unrelocated log4j-core 2.x, which shadows the target's log4j-core and cannot see the target's LMAX disruptor (NoClassDefFoundError com/lmax/disruptor/WaitStrategy in AsyncLoggerContext): asynchronous logging is switched off in both legs -->
+  <property><name>hive.async.log.enabled</name><value>false</value></property>
+</configuration>

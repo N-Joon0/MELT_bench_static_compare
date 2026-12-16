@@ -1,0 +1,30 @@
+{
+  "num": 74,
+  "name": "74_Hive",
+  "issue": "HIVE-24569",
+  "jdk": "11",
+  "resource_class": "file",
+  "melt_bench_commit": "177ab15",
+  "dist": {
+    "url": "https://archive.apache.org/dist/hive/hive-3.1.2/apache-hive-3.1.2-bin.tar.gz",
+    "alg": "sha256",
+    "sha": "d75dcf36908b4e7b9b0ec9aec57a46a6628b97b276c233cb2c2f1a3e89b13462",
+    "dir": "apache-hive-3.1.2-bin"
+  },
+  "source": {
+    "url": "https://archive.apache.org/dist/hive/hive-3.1.2/apache-hive-3.1.2-src.tar.gz",
+    "checksum_alg": "sha256",
+    "checksum_url_suffix": ".sha256"
+  },
+  "leak_files": [
+    "llap-server/src/java/org/apache/hadoop/hive/llap/log/LlapWrappedAppender.java"
+  ],
+  "leak_fd_kind": "file",
+  "run": {
+    "sessions": 20,
+    "max_triggers": 3000,
+    "fd_limit": 1024,
+    "measure_cmdline_contains": null
+  },
+  "upstream_source_page": "https://github.com/apache/hive/tree/rel/release-3.1.2 (source archive apache-hive-3.1.2-src.tar.gz holds the same files)"
+}

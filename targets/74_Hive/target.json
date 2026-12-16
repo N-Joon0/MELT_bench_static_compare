@@ -1,0 +1,10 @@
+{
+  "num": 74,
+  "name": "74_Hive",
+  "lead_id": "R15-02",
+  "project": "Apache Hive (LLAP daemon, per-query log4j2 routing appenders)",
+  "batch": 1,
+  "jdk": "11",
+  "resource_class_final": "file",
+  "gc_reclaim": "불가"
+}
