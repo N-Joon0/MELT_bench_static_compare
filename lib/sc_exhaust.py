@@ -102,8 +102,27 @@ class HttpAdapter:
         if m in ("GET", "HEAD", "DELETE") or step.get("query_params"):
             if params:
                 url += ("&" if "?" in url else "?") + urllib.parse.urlencode(params)
+        ctype = step.get("content_type")
         if "body" in step:
             data = self.res(step["body"], unique).encode()
+            if ctype:
+                headers.setdefault("Content-Type", ctype)
+        elif m in ("POST", "PUT") and not step.get("query_params") and ctype and ctype.startswith("multipart/form-data"):
+            # form fields; a value "@/path" is uploaded as a file part named after the path's basename
+            boundary = "----scboundary%x" % int(time.time() * 1000000)
+            out = []
+            for k, v in params.items():
+                if isinstance(v, str) and v.startswith("@"):
+                    fp = v[1:]
+                    with open(fp, "rb") as fh:
+                        content = fh.read()
+                    out.append(("--%s\r\nContent-Disposition: form-data; name=\"%s\"; filename=\"%s\"\r\nContent-Type: application/octet-stream\r\n\r\n"
+                                % (boundary, k, os.path.basename(fp))).encode() + content + b"\r\n")
+                else:
+                    out.append(("--%s\r\nContent-Disposition: form-data; name=\"%s\"\r\n\r\n%s\r\n" % (boundary, k, v)).encode())
+            out.append(("--%s--\r\n" % boundary).encode())
+            data = b"".join(out)
+            headers.setdefault("Content-Type", "multipart/form-data; boundary=" + boundary)
         elif m in ("POST", "PUT") and not step.get("query_params"):
             data = urllib.parse.urlencode(params).encode()
             headers.setdefault("Content-Type", "application/x-www-form-urlencoded")
