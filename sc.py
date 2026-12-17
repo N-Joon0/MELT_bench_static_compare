@@ -70,7 +70,7 @@ def host_path(p):
 
 
 def targets():
-    return sorted(os.listdir(f"{ROOT}/targets"), key=lambda n: int(n.split("_", 1)[0]))
+    return sorted((n for n in os.listdir(f"{ROOT}/targets") if os.path.isdir(f"{ROOT}/targets/{n}") and n.split("_", 1)[0].isdigit()), key=lambda n: int(n.split("_", 1)[0]))      # targets/ also holds STATUS.md
 
 
 def resolve(key):
