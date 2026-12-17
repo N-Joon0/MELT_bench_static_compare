@@ -1,0 +1,30 @@
+{
+  "num": 73,
+  "name": "73_NiFi_3",
+  "issue": "NIFI-888",
+  "jdk": "11",
+  "resource_class": "file",
+  "melt_bench_commit": "177ab15",
+  "dist": {
+    "url": "https://archive.apache.org/dist/nifi/0.2.1/nifi-0.2.1-bin.tar.gz",
+    "dir": "nifi-0.2.1",
+    "alg": "sha512",
+    "sha": "fe8b5db20bb998f9f7403af7390813c638c2cc48d1a08acb0dc3d7d3f750fbfedf86496caacf33da2dae057e4cb948cc2cdb05e8fd5a07683a8e8af9d28dd962"
+  },
+  "source": {
+    "url": "https://archive.apache.org/dist/nifi/0.2.1/nifi-0.2.1-source-release.zip",
+    "checksum_alg": "sha1",
+    "checksum_url_suffix": ".sha1"
+  },
+  "leak_files": [
+    "nifi-nar-bundles/nifi-standard-bundle/nifi-standard-processors/src/main/java/org/apache/nifi/processors/standard/util/OpenPGPKeyBasedEncryptor.java"
+  ],
+  "leak_fd_kind": "file",
+  "run": {
+    "sessions": 20,
+    "max_triggers": 3000,
+    "fd_limit": 1024,
+    "measure_cmdline_contains": null
+  },
+  "upstream_source_page": "https://github.com/apache/nifi/tree/nifi-0.2.1-RC1 (source archive nifi-0.2.1-source-release.zip holds the same files)"
+}

@@ -1,0 +1,5 @@
+{"_comment": "73_NiFi_3 (NIFI-888): one trigger = GET of the EncryptContent processor (the REST call validates the processor, which opens the PGP public key ring /work/keys/pubring.gpg and never closes it; survey 1.05 fd per trigger). The processor id is created by prepare.sh and read from /work/run/proc_id, so the request is sent with curl inside the target container.",
+ "triggers": [
+  {"id": "leak_validate_processor", "group": "leak", "adapter": "exec", "timeout_s": 60, "events_per_trigger": 1,
+   "spec": {"ok_exit": [0], "cmd": ["bash", "-c", "curl -sf -o /dev/null -m 50 \"http://127.0.0.1:8080/nifi-api/controller/process-groups/root/processors/$(cat /work/run/proc_id)\""]}}
+]}

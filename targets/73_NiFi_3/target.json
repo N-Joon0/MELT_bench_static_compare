@@ -1,0 +1,10 @@
+{
+  "num": 73,
+  "name": "73_NiFi_3",
+  "lead_id": "R15-01",
+  "project": "Apache NiFi (EncryptContent processor, OpenPGP)",
+  "batch": 2,
+  "jdk": "11",
+  "resource_class_final": "file",
+  "gc_reclaim": "가능"
+}
