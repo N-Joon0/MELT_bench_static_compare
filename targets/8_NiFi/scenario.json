@@ -1,0 +1,13 @@
+{
+  "name": "8_NiFi",
+  "issue_id": "NiFi 0.4.1 TailFile.getRolledOffFiles (reporter's own scenario, no upstream test): the DirectoryStream of the rolled-file listing is never closed",
+  "port": 8080,
+  "health": {"kind": "http", "url": "http://127.0.0.1:8080/nifi-api/controller", "ok_codes": [200]},
+  "boot_script": "boot.sh",
+  "process_match": ["org.apache.nifi.NiFi"],
+  "triggers_file": "triggers.json",
+  "boot_timeout": 300,
+  "check_wait": 60,
+  "prepare": "bash /scenario/prepare.sh",
+  "prepare_timeout": 400
+}

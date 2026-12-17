@@ -1,0 +1,30 @@
+{
+  "num": 8,
+  "name": "8_NiFi",
+  "issue": "NIFI-1414",
+  "jdk": "11",
+  "resource_class": "directory",
+  "melt_bench_commit": "177ab15",
+  "dist": {
+    "url": "https://archive.apache.org/dist/nifi/0.4.1/nifi-0.4.1-bin.tar.gz",
+    "dir": "nifi-0.4.1",
+    "alg": "sha1",
+    "sha": "b749c1ef5fbd0184d7aa6a864d3072e0ad576352"
+  },
+  "source": {
+    "url": "https://archive.apache.org/dist/nifi/0.4.1/nifi-0.4.1-source-release.zip",
+    "checksum_alg": "sha1",
+    "checksum_url_suffix": ".sha1"
+  },
+  "leak_files": [
+    "nifi-nar-bundles/nifi-standard-bundle/nifi-standard-processors/src/main/java/org/apache/nifi/processors/standard/TailFile.java"
+  ],
+  "leak_fd_kind": "file",
+  "run": {
+    "sessions": 20,
+    "max_triggers": 3000,
+    "fd_limit": 1024,
+    "measure_cmdline_contains": null
+  },
+  "upstream_source_page": "https://github.com/apache/nifi/tree/nifi-0.4.1"
+}

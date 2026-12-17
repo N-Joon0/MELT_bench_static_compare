@@ -1,0 +1,10 @@
+{"_comment": "8_NiFi (TailFile, NiFi 0.4.1): one trigger = start the TailFile processor built by prepare.sh (File to Tail /work/tl/app.log, Rolling Filename Pattern app.log.*, schedule 1 s), let it run 1.2 s (the first onTrigger runs at once, the next after 1 s) and stop it again through REST. Every onTrigger runs recoverRolledFiles -> getRolledOffFiles (TailFile.java L538) and leaks the DirectoryStream of /work/tl (a directory fd, no Cleaner: the GC cannot reclaim it).",
+ "triggers": [
+  {"id": "leak_tailfile_run", "group": "leak", "adapter": "exec", "timeout_s": 60, "events_per_trigger": 1,
+   "spec": {"ok_exit": [0], "cmd": ["python3", "/scenario/driver/tail_cycle.py", "1.2"]}},
+  {"id": "normal_getfile_drain", "group": "normal", "adapter": "exec", "timeout_s": 60, "events_per_trigger": 0, "spec": {"ok_exit": [0], "cmd": ["python3", "/scenario/driver/normal_getfile_drain.py", "{unique}"]}},
+  {"id": "normal_tailfile_plain_run", "group": "normal", "adapter": "exec", "timeout_s": 60, "events_per_trigger": 0, "spec": {"ok_exit": [0], "cmd": ["python3", "/scenario/driver/normal_tailfile_plain.py", "1.2"]}},
+  {"id": "normal_processor_cycle", "group": "normal", "adapter": "exec", "timeout_s": 60, "events_per_trigger": 0, "spec": {"ok_exit": [0], "cmd": ["python3", "/scenario/driver/normal_processor_cycle.py", "{unique}"]}},
+  {"id": "normal_docs_overview", "group": "normal", "adapter": "exec", "timeout_s": 60, "events_per_trigger": 0, "spec": {"ok_exit": [0], "cmd": ["curl", "-sf", "-m", "20", "-o", "/dev/null", "http://127.0.0.1:8080/nifi-docs/html/overview.html"]}},
+  {"id": "normal_provenance_content", "group": "normal", "adapter": "exec", "timeout_s": 60, "events_per_trigger": 0, "spec": {"ok_exit": [0], "cmd": ["python3", "/scenario/driver/normal_provenance_content.py", "{unique}"]}}
+]}

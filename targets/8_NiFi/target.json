@@ -1,0 +1,10 @@
+{
+  "num": 8,
+  "name": "8_NiFi",
+  "lead_id": "R02-02",
+  "project": "Apache NiFi",
+  "batch": 1,
+  "jdk": "11",
+  "resource_class_final": "directory",
+  "gc_reclaim": "불가"
+}
