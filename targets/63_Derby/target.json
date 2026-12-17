@@ -1,0 +1,10 @@
+{
+  "num": 63,
+  "name": "63_Derby",
+  "lead_id": "R13-01",
+  "project": "Apache Derby (network server)",
+  "batch": 2,
+  "jdk": "11",
+  "resource_class_final": "file",
+  "gc_reclaim": "가능"
+}

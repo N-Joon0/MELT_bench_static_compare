@@ -1,0 +1,5 @@
+{"_comment": "63_Derby (DERBY-5418): one trigger = one JDBC client session (ij of the distribution: connect to jdbc:derby://localhost:1527/db1, values 1, exit) against the network server with traceAll=true; every disconnect runs Session.close, which never closes the trace file Server<N>.trace (survey: 1 fd per trigger). ij is started inside the target container (JVM start about 0.3 s per trigger).",
+ "triggers": [
+  {"id": "leak_jdbc_session", "group": "leak", "adapter": "exec", "timeout_s": 60, "events_per_trigger": 1,
+   "spec": {"ok_exit": [0], "cmd": ["bash", "-c", "echo \"connect 'jdbc:derby://localhost:1527/db1'; values 1; exit;\" | /usr/lib/jvm/java-11-openjdk-amd64/bin/java -XX:ActiveProcessorCount=2 -Xshare:auto -jar /work/db-derby-10.8.1.2-bin/lib/derbyrun.jar ij | grep -q 'ij>'"]}}
+]}

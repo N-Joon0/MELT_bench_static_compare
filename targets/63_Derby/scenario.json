@@ -1,0 +1,13 @@
+{
+  "name": "63_Derby",
+  "issue_id": "DERBY-5418 (Derby 10.8.1.2, traceAll=true: the trace file of a session stays open after the session closes)",
+  "port": 1527,
+  "health": {"kind": "tcp", "port": 1527},
+  "boot_script": "boot.sh",
+  "process_match": ["derbyrun.jar"],
+  "triggers_file": "triggers.json",
+  "boot_timeout": 120,
+  "check_wait": 60,
+  "prepare": "bash /scenario/prepare.sh",
+  "prepare_timeout": 240
+}

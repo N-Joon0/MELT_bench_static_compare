@@ -1,0 +1,28 @@
+{
+  "num": 63,
+  "name": "63_Derby",
+  "issue": "DERBY-5418",
+  "jdk": "11",
+  "resource_class": "file",
+  "melt_bench_commit": "177ab15",
+  "dist": {
+    "url": "https://archive.apache.org/dist/db/derby/db-derby-10.8.1.2/db-derby-10.8.1.2-bin.tar.gz",
+    "dir": "db-derby-10.8.1.2-bin",
+    "alg": "sha512",
+    "sha": "70746556304a5841a88baba39ce246671f745837f057526174dba7dd9f6706099630cc1cc958f175725b30da46fe9826efffb11ffe51f3d432373eaedf311b7a"
+  },
+  "source": {
+    "url": "https://archive.apache.org/dist/db/derby/db-derby-10.8.1.2/db-derby-10.8.1.2-src.tar.gz"
+  },
+  "leak_files": [
+    "db-derby-10.8.1.2-src/java/drda/org/apache/derby/impl/drda/DssTrace.java"
+  ],
+  "leak_fd_kind": "file",
+  "run": {
+    "sessions": 20,
+    "max_triggers": 3000,
+    "fd_limit": 1024,
+    "measure_cmdline_contains": null
+  },
+  "upstream_source_page": "https://archive.apache.org/dist/db/derby/db-derby-10.8.1.2/db-derby-10.8.1.2-src.tar.gz (the GitHub mirror apache/derby has no release tags: git ls-remote --tags returns nothing; the line is identical at the parent of the fix commit 132af0165d)"
+}
