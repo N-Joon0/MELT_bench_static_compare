@@ -1,0 +1,31 @@
+{
+  "num": 49,
+  "name": "49_MapFish",
+  "issue": "mapfish/mapfish-print#143",
+  "jdk": "11",
+  "resource_class": "file",
+  "melt_bench_commit": "177ab15",
+  "dist": {
+    "url": "https://repo1.maven.org/maven2/org/mapfish/print/print-servlet/2.1.2/print-servlet-2.1.2.war",
+    "dir": "print-servlet-2.1.2.war",
+    "alg": "sha1",
+    "sha": "744f013d5a885c6b748a4ae4a11bb4a6a3f9bca4"
+  },
+  "source": {
+    "url": "https://codeload.github.com/mapfish/mapfish-print/tar.gz/refs/tags/release/2.1.2"
+  },
+  "leak_files": [
+    "src/main/java/org/mapfish/print/PDFCustomBlocks.java"
+  ],
+  "leak_fd_kind": "file",
+  "run": {
+    "sessions": 20,
+    "max_triggers": 8000,
+    "fd_limit": 1024,
+    "measure_cmdline_contains": null
+  },
+  "upstream_source_page": "https://github.com/mapfish/mapfish-print/tree/release/2.1.2 (tarball https://codeload.github.com/mapfish/mapfish-print/tar.gz/refs/tags/release/2.1.2, tag name only, no published checksum ?)",
+  "swap_dirs": [
+    "apache-tomcat-9.0.98/webapps/print"
+  ]
+}

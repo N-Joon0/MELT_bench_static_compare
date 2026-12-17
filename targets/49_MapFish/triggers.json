@@ -1,0 +1,6 @@
+{"_comment": "49_MapFish (mapfish-print#143): one trigger = POST /print/pdf/create.json (layout A4 portrait, whose mainPage has backgroundPdf set by boot.sh; no layers, one page): every print job builds a RenderingContext and PDFCustomBlocks.addBackground runs new PdfReader(backgroundPdf), which keeps /work/bg.pdf open (survey 1 fd per trigger).",
+ "triggers": [
+  {"id": "leak_print_create", "group": "leak", "adapter": "http", "events_per_trigger": 1, "spec": {"steps": [
+    {"method": "POST", "endpoint": "/print/pdf/create.json", "content_type": "application/json",
+     "body": "{\"units\":\"m\",\"srs\":\"EPSG:3857\",\"layout\":\"A4 portrait\",\"dpi\":127,\"outputFilename\":\"o{unique}\",\"layers\":[],\"pages\":[{\"center\":[0,0],\"scale\":1000000,\"mapTitle\":\"t{unique}\",\"comment\":\"c\"}]}", "main": true}]}}
+]}

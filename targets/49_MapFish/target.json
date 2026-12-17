@@ -1,0 +1,10 @@
+{
+  "num": 49,
+  "name": "49_MapFish",
+  "lead_id": "R10-01",
+  "project": "MapFish Print 2.1.x (print server)",
+  "batch": 2,
+  "jdk": "11",
+  "resource_class_final": "file",
+  "gc_reclaim": "가능"
+}
