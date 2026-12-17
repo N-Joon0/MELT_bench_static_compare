@@ -1,0 +1,35 @@
+{
+  "num": 38,
+  "name": "38_HBase_2",
+  "issue": "HBASE-28666",
+  "jdk": "11",
+  "resource_class": "file",
+  "melt_bench_commit": "177ab15",
+  "dist": {
+    "url": "https://archive.apache.org/dist/hbase/2.6.0/hbase-2.6.0-hadoop3-bin.tar.gz",
+    "dir": "hbase-2.6.0-hadoop3",
+    "alg": "sha512",
+    "sha": "108fa9942a6167cdb3e422ff2cbe46ae1fd5141d8d0a4de16fb161222ab20e64efe63dc2812a707c3f256714d28ae2e8aabe80fe81bdd6ffc32fc76508dea746"
+  },
+  "source": {
+    "url": "https://archive.apache.org/dist/hbase/2.6.0/hbase-2.6.0-src.tar.gz",
+    "checksum_alg": "sha512",
+    "checksum_url_suffix": ".sha512"
+  },
+  "leak_files": [
+    "hbase-server/src/main/java/org/apache/hadoop/hbase/replication/regionserver/WALEntryStream.java"
+  ],
+  "leak_fd_kind": "file",
+  "run": {
+    "sessions": 20,
+    "max_triggers": 31000,
+    "fd_limit": 1024,
+    "measure_cmdline_contains": null
+  },
+  "upstream_source_page": "https://github.com/apache/hbase/tree/rel/2.6.0",
+  "evaluate_deps": "maven",
+  "arodnap": {
+    "jdk": "17",
+    "args": "--build-args=-Dhadoop.profile=3.0"
+  }
+}

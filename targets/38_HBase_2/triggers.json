@@ -1,0 +1,6 @@
+{"_comment": "38_HBase_2 (HBase 2.6.0 replication, WALEntryStream): one trigger = driver/PutOne.java (single-file launcher, client JVM inside the target container) puts one row into t1 of the source cluster A; the replication source of A reads the new entry up to EOF of the WAL being written, which does reset + open of the WAL reader and leaks the old reader (survey about 1 fd per put, 6 s apart; the loop also fires on its own timer every 5 to 9 s). min_interval_s 6 as in the survey.",
+ "triggers": [
+  {"id": "leak_wal_put", "group": "leak", "adapter": "exec", "timeout_s": 120, "events_per_trigger": 1, "min_interval_s": 6,
+   "spec": {"ok_exit": [0], "env": {"JAVA_TOOL_OPTIONS": "-XX:ActiveProcessorCount=2"},
+            "cmd": ["bash", "-c", "export JAVA_HOME=${JDK_HOME:-/usr/lib/jvm/java-11-openjdk-amd64}; $JAVA_HOME/bin/java -cp \"/work/confA:$(cat /work/run/cp.txt)\" /scenario/driver/PutOne.java {unique} 2>&1 | grep -q '^put row-'"]}}
+]}
