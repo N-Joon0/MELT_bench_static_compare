@@ -4,7 +4,7 @@
 
 Test bench for comparing static analysis + automatic patch tools on real file-descriptor (FD) leaks of server software.
 
-For each of 13 targets (a real server in the buggy version) this directory gives you:
+For each of 39 targets (a real server in the buggy version) this directory gives you:
 1. a container of its own (`sc_<number>_<name>`) with the right JDK,
 2. the shipped distribution and the **source code of the same version** (checksummed downloads),
 3. a **compile-and-swap** step: compile Java files of the source tree (original or patched) and put the classes into the shipped jars,
@@ -23,6 +23,8 @@ This benchmark is independent of the MELT / ResourceManager experiments. It uses
 - Files created by the containers are owned by root.
 
 ## Quick start
+**Read [targets/STATUS.md](targets/STATUS.md) first**: what the maintainer confirmed for each target (download, boot, leak trigger) and what not, the known problems of single targets, and a suggested order.
+
 First setup on a new machine (once):
 ```
 git clone https://github.com/N-Joon0/MELT_bench_static_compare.git && cd MELT_bench_static_compare
@@ -110,7 +112,7 @@ Do not edit `src/T` itself (it is the reference for the diff).
 
 The numbers of the first six targets are from the first `baseline` run on 2026-12-07, the others from 2026-12-15 (Ubuntu 22.04 host, 512 CPUs). `EMFILE at` = leak triggers completed when the server reached the limit.
 
-The numbering has gaps: the thirteen targets above are the released set of this repository (the first six have an upstream-fix calibration and Arodnap runs; the others are file-leak targets of `MELT_bench`, baseline numbers from 2026-12-15, calibration and Arodnap not run yet). Further file-leak targets of `MELT_bench` (class 1 of `MELT_bench/docs/melt_bench_file.md`, 20 sessions) are being moved here one by one; each one is added by its own commit when it is ready (see "Publishing a target"). Definition files of a target are copied from `MELT_bench/scenarios/<t>`; `fetch.sh` paths are adapted to `/pristine`, `/cache`, `/sc`; the downloads of `recipe.json` come from `MELT_bench/targets.csv`. `scenario.json` may carry `"prepare"` (a script run once inside the container after the health check and before the first trigger, `prepare_timeout` seconds; a failure is BOOT_FAILED). `recipe.json` `run` may carry `ignore_server_died`, `emfile_only_verdict`, `min_budget_triggers` (for a trigger that restarts the server, where 20 concurrent sessions make most triggers fail and only "EMFILE reached or not" counts).
+The numbering has gaps: the table above shows the first thirteen targets (the first six have an upstream-fix calibration and Arodnap runs; the others are file-leak targets of `MELT_bench` with baseline numbers from 2026-12-15). All 39 targets are in `targets/`, each added by its own commit; `targets/STATUS.md` lists every one with its state (see also "Publishing a target"). Definition files of a target are copied from `MELT_bench/scenarios/<t>`; `fetch.sh` paths are adapted to `/pristine`, `/cache`, `/sc`; the downloads of `recipe.json` come from `MELT_bench/targets.csv`. `scenario.json` may carry `"prepare"` (a script run once inside the container after the health check and before the first trigger, `prepare_timeout` seconds; a failure is BOOT_FAILED). `recipe.json` `run` may carry `ignore_server_died`, `emfile_only_verdict`, `min_budget_triggers` (for a trigger that restarts the server, where 20 concurrent sessions make most triggers fail and only "EMFILE reached or not" counts).
 
 ## Calibration with the upstream fixes (`sc.py oracle T`)
 `sc.py oracle T` evaluates the real upstream fix of the target (`targets/T/upstream_fix/fix.patch`, the main-source hunks of the fix commit, applied to a copy of the source with `patch -p1`).
@@ -181,7 +183,7 @@ The unused `aj` / `rm` branches of the copied `boot.sh` files (MELT_bench legs) 
 
 ## Publishing a target (maintainers)
 `.gitignore` lists only generated, downloaded and local-only paths. A new `targets/T/` shows up as untracked in `git status`; commit it only when
-1. `sc.py fetch T` worked, the server boots with our settings (`prepare.sh` included) and the leak trigger works: `sc.py reset T` then `sc.py exhaust T --max-triggers 60` shows few failed triggers and a growing fd count. `sc.py baseline T` (EMFILE reached by the original jars, reproduced by the rebuilt unpatched jars) follows later and writes `results/T/reference.json`;
+1. `sc.py fetch T` worked, the server boots with our settings (`prepare.sh` included) and the leak trigger works: `sc.py reset T` then `sc.py exhaust T --max-triggers 60` shows few failed triggers and a growing fd count. `sc.py baseline T` (EMFILE reached by the original jars, reproduced by the rebuilt unpatched jars) writes `results/T/reference.json` and is not needed for a target to be published; its result goes into `targets/STATUS.md`;
 2. `targets/T/` holds only definition files (no binaries, no file over 200 KB, no absolute `/root/...` path, every `.sh` passes `bash -n`, every `.json` parses);
-3. it is committed alone, with the issue id and the two EMFILE numbers in the message (`Add target T (issue): baseline control PASS, EMFILE at N (original) / M (rebuilt), 20 sessions`).
-A target whose baseline fails or is not run yet is left untracked. Downloads, extracted servers, `results/`, logs and the clone in `arodnap_ext/` are never tracked.
+3. it is committed alone, with the issue id in the message and, when known, the two EMFILE numbers (`Add target T (issue): download, boot and leak trigger checked (20 sessions, 60 triggers); baseline control PASS, EMFILE at N (original) / M (rebuilt)`).
+Keep `targets/STATUS.md` up to date (`reference.json` numbers, known problems). Downloads, extracted servers, `results/`, logs and the clone in `arodnap_ext/` are never tracked.
