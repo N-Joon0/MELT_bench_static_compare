@@ -1,0 +1,7 @@
+<?xml version="1.0"?>
+<configuration>
+  <property><name>hbase.rootdir</name><value>file:///work/hbase-data</value></property>
+  <property><name>hbase.zookeeper.property.dataDir</name><value>/work/zk</value></property>
+  <property><name>hbase.cluster.distributed</name><value>false</value></property>
+  <property><name>hbase.tmp.dir</name><value>/work/tmp</value></property>
+</configuration>

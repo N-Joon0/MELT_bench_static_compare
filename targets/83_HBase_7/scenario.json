@@ -1,0 +1,13 @@
+{
+  "name": "83_HBase_7",
+  "issue_id": "HBASE-7515 (HBase 0.94.3): Store.loadStoreFiles does not close the opened readers when one store file fails to open",
+  "port": 60010,
+  "health": {"kind": "tcp", "port": 60010},
+  "boot_script": "boot.sh",
+  "process_match": ["org.apache.hadoop.hbase.master.HMaster"],
+  "triggers_file": "triggers.json",
+  "boot_timeout": 240,
+  "check_wait": 60,
+  "prepare": "bash /scenario/prepare.sh",
+  "prepare_timeout": 400
+}

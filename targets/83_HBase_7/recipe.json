@@ -1,0 +1,28 @@
+{
+  "num": 83,
+  "name": "83_HBase_7",
+  "issue": "HBASE-7515",
+  "jdk": "11",
+  "resource_class": "file",
+  "melt_bench_commit": "177ab15",
+  "dist": {
+    "url": "https://archive.apache.org/dist/hbase/hbase-0.94.3/hbase-0.94.3.tar.gz",
+    "dir": "hbase-0.94.3",
+    "alg": "sha512",
+    "sha": "6c5c5f9ca031a162ee9114b0bcd1e65f7b9c53fc4a4f1105bb79e9be0508aaf5980127eafa641c58da83d2eb82d8df76a9f635bde1d2402c5b7cda2d85eb37d0"
+  },
+  "source": {
+    "in_dist": "src"
+  },
+  "leak_files": [
+    "src/main/java/org/apache/hadoop/hbase/regionserver/Store.java"
+  ],
+  "leak_fd_kind": "file",
+  "run": {
+    "sessions": 20,
+    "max_triggers": 537000,
+    "fd_limit": 1024,
+    "measure_cmdline_contains": null
+  },
+  "upstream_source_page": "https://github.com/apache/hbase/tree/rel/0.94.3 (tag commit 1a52cb9a955bd9a8d377b00b550bb5da5c71c7c4); the same source is in the distribution tarball src/ (equal file read)"
+}

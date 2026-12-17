@@ -1,0 +1,10 @@
+{
+  "num": 83,
+  "name": "83_HBase_7",
+  "lead_id": "R18-06",
+  "project": "Apache HBase (RegionServer, Store.loadStoreFiles)",
+  "batch": 2,
+  "jdk": "11",
+  "resource_class_final": "file",
+  "gc_reclaim": "가능"
+}
