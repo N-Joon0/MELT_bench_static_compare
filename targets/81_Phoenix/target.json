@@ -1,0 +1,10 @@
+{
+  "num": 81,
+  "name": "81_Phoenix",
+  "lead_id": "R17-07",
+  "project": "Apache Phoenix (index coprocessor in an HBase RegionServer)",
+  "batch": 1,
+  "jdk": "11",
+  "resource_class_final": "file",
+  "gc_reclaim": "불가"
+}

@@ -1,0 +1,5 @@
+{"_comment": "81_Phoenix: one trigger = Trig81.java trigger (driver/): corrupt the 2nd data block of the live T2 store file, indexed upsert of row 1 fails in scanner.next (the leak, 4.14.1), restore, upsert, flush, major compact. Serialised by /work/trig.lock, so concurrent sessions queue.",
+ "triggers": [
+  {"id": "leak_corrupt_block_upsert", "group": "leak", "adapter": "exec", "timeout_s": 240, "events_per_trigger": 1,
+   "spec": {"ok_exit": [0], "cmd": ["bash", "-c", "JAVA_TOOL_OPTIONS=-XX:+IgnoreUnrecognizedVMOptions /usr/lib/jvm/java-11-openjdk-amd64/bin/java -cp '/work/conf:/work/apache-phoenix-4.14.1-HBase-1.4-bin/phoenix-4.14.1-HBase-1.4-client.jar' /scenario/driver/Trig81.java trigger {unique} 2>&1 | grep -v 'INFO\\|WARN\\|DEBUG\\|Picked up\\|SLF4J\\|log4j'; exit ${PIPESTATUS[0]}"]}}
+]}

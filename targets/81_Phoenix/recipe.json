@@ -1,0 +1,30 @@
+{
+  "num": 81,
+  "name": "81_Phoenix",
+  "issue": "PHOENIX-5126",
+  "jdk": "11",
+  "resource_class": "file",
+  "melt_bench_commit": "177ab15",
+  "dist": {
+    "url": "https://archive.apache.org/dist/phoenix/apache-phoenix-4.14.1-HBase-1.4/bin/apache-phoenix-4.14.1-HBase-1.4-bin.tar.gz",
+    "dir": "apache-phoenix-4.14.1-HBase-1.4-bin",
+    "alg": "sha512",
+    "sha": "218f036062869c71d5d9e9ddbf9dd9c7f02ecc29266a033feca3c231a7119def4126802c4a7f3a3cb5361ecb74f39fc6ca846d046a732ed28d3fa130eee5e7ab"
+  },
+  "source": {
+    "url": "https://archive.apache.org/dist/phoenix/apache-phoenix-4.14.1-HBase-1.4/src/apache-phoenix-4.14.1-HBase-1.4-src.tar.gz",
+    "checksum_alg": "sha512",
+    "checksum_url_suffix": ".sha512"
+  },
+  "leak_files": [
+    "phoenix-core/src/main/java/org/apache/phoenix/hbase/index/covered/data/LocalTable.java"
+  ],
+  "leak_fd_kind": "file",
+  "run": {
+    "sessions": 20,
+    "max_triggers": 3000,
+    "fd_limit": 1024,
+    "measure_cmdline_contains": null
+  },
+  "upstream_source_page": "https://archive.apache.org/dist/phoenix/apache-phoenix-4.14.1-HBase-1.4/src/apache-phoenix-4.14.1-HBase-1.4-src.tar.gz (sha512 920a88af099e118cb39b4426288e1cf1c2c2c706ca36137a1cc2f36c36b4bd1cd3011892d82d30513be593ce0674c43a176c6d28fd7555ec1e2e2875bcd738cd, published .sha512, equal); tag v4.14.1-HBase-1.4. Second system HBase 1.4.8 https://archive.apache.org/dist/hbase/1.4.8/hbase-1.4.8-bin.tar.gz sha512 84473a7a971ae95f407cf9c9ab9024d5802c44d5284814f141805dce67a483526348d075b4958d97b10a808c87c88244f7c69387852cabadce2f86314f0a8eb2 (published .sha512, equal)"
+}

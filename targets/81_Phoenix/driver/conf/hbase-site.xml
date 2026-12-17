@@ -1,0 +1,19 @@
+<?xml version="1.0"?>
+<configuration>
+  <property><name>hbase.rootdir</name><value>file:///work/hbase-data</value></property>
+  <property><name>hbase.zookeeper.property.dataDir</name><value>/work/zk</value></property>
+  <property><name>hbase.cluster.distributed</name><value>false</value></property>
+  <property><name>hbase.tmp.dir</name><value>/work/tmp</value></property>
+  <property><name>hbase.unsafe.stream.capability.enforce</name><value>false</value></property>
+  <property><name>hbase.wal.provider</name><value>filesystem</value></property>
+  <property><name>hbase.regionserver.wal.codec</name><value>org.apache.hadoop.hbase.regionserver.wal.IndexedWALEditCodec</value></property>
+  <property><name>hbase.region.server.rpc.scheduler.factory.class</name><value>org.apache.hadoop.hbase.ipc.PhoenixRpcSchedulerFactory</value></property>
+  <property><name>hbase.rpc.controllerfactory.class</name><value>org.apache.hadoop.hbase.ipc.controller.ServerRpcControllerFactory</value></property>
+  <property><name>hbase.master.info.port</name><value>16010</value></property>
+  <property><name>hfile.block.cache.size</name><value>0</value></property>
+  <property><name>hbase.hregion.majorcompaction</name><value>0</value></property>
+  <property><name>hbase.client.retries.number</name><value>3</value></property>
+  <property><name>hbase.client.pause</name><value>200</value></property>
+  <property><name>hbase.hfile.compaction.discharger.interval</name><value>10000</value></property>
+  <property><name>hbase.hfile.compactions.discharger.interval</name><value>10000</value></property>
+</configuration>
