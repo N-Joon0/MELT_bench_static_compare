@@ -1,0 +1,14 @@
+{
+  "name": "13_ActiveMQ",
+  "issue_id": "ActiveMQ 5.4.1 KahaDB slave retrying a locked kahadb/lock leaves the lock file fd open when tryLock throws (AMQ-3007; lock error simulated with strace ENOLCK)",
+  "port": 61616,
+  "health": {"kind": "tcp", "port": 61616},
+  "boot_script": "boot.sh",
+  "process_match": ["slave.xml"],
+  "triggers_file": "triggers.json",
+  "boot_timeout": 240,
+  "check_wait": 60,
+  "prepare": "bash /scenario/prepare.sh",
+  "prepare_timeout": 300,
+  "docker": {"cap_add": ["SYS_PTRACE"]}
+}

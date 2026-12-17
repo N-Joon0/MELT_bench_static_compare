@@ -1,0 +1,10 @@
+{
+  "num": 13,
+  "name": "13_ActiveMQ",
+  "lead_id": "R02-27",
+  "project": "Apache ActiveMQ (KahaDB)",
+  "batch": 2,
+  "jdk": "11",
+  "resource_class_final": "file",
+  "gc_reclaim": "가능"
+}

@@ -1,0 +1,30 @@
+{
+  "num": 13,
+  "name": "13_ActiveMQ",
+  "issue": "AMQ-3007",
+  "jdk": "11",
+  "resource_class": "file",
+  "melt_bench_commit": "177ab15",
+  "dist": {
+    "url": "https://archive.apache.org/dist/activemq/apache-activemq/5.4.1/apache-activemq-5.4.1-bin.tar.gz",
+    "dir": "apache-activemq-5.4.1",
+    "alg": "sha1",
+    "sha": "d137f1b303b22502f524ab65f0fbc71bb31916be"
+  },
+  "source": {
+    "url": "https://archive.apache.org/dist/activemq/apache-activemq/5.4.1/activemq-parent-5.4.1-source-release.zip",
+    "checksum_alg": "sha1",
+    "checksum_url_suffix": ".sha1"
+  },
+  "leak_files": [
+    "kahadb/src/main/java/org/apache/kahadb/util/LockFile.java"
+  ],
+  "leak_fd_kind": "file",
+  "run": {
+    "sessions": 20,
+    "max_triggers": 57000,
+    "fd_limit": 1024,
+    "measure_cmdline_contains": null
+  },
+  "upstream_source_page": "https://github.com/apache/activemq/tree/activemq-5.4.1"
+}
