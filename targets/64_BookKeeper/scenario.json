@@ -1,0 +1,13 @@
+{
+  "name": "64_BookKeeper",
+  "issue_id": "BOOKKEEPER-554 (4.2.0): LedgerCacheImpl.flushLedger relocation loop never releases the FileInfo of a dirty ledger when a ledger directory is full",
+  "port": 3181,
+  "health": {"kind": "tcp", "port": 3181},
+  "boot_script": "boot.sh",
+  "process_match": ["BookieServer"],
+  "triggers_file": "triggers.json",
+  "boot_timeout": 150,
+  "check_wait": 60,
+  "prepare": "bash /scenario/prepare.sh",
+  "prepare_timeout": 400
+}
