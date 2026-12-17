@@ -1,0 +1,10 @@
+{
+  "num": 69,
+  "name": "69_Derby_3",
+  "lead_id": "R14-09",
+  "project": "Apache Derby (export tool, ExportWriteData)",
+  "batch": 2,
+  "jdk": "11",
+  "resource_class_final": "file",
+  "gc_reclaim": "가능"
+}

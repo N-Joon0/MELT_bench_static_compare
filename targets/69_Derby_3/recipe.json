@@ -1,0 +1,28 @@
+{
+  "num": 69,
+  "name": "69_Derby_3",
+  "issue": "DERBY-2456",
+  "jdk": "11",
+  "resource_class": "file",
+  "melt_bench_commit": "177ab15",
+  "dist": {
+    "url": "https://archive.apache.org/dist/db/derby/db-derby-10.2.2.0/db-derby-10.2.2.0-bin.tar.gz",
+    "dir": "db-derby-10.2.2.0-bin",
+    "alg": "sha512",
+    "sha": "d3a1492ada6c7022bf1b7d8af9203d313b7ad0f90b51e525f681c7430ed856b24dceb6c09056f6c19e3a9e58606336b8d0948775d6540a3b017551600c773450"
+  },
+  "source": {
+    "url": "https://archive.apache.org/dist/db/derby/db-derby-10.2.2.0/db-derby-10.2.2.0-src.tar.gz"
+  },
+  "leak_files": [
+    "java/engine/org/apache/derby/impl/load/ExportWriteData.java"
+  ],
+  "leak_fd_kind": "file",
+  "run": {
+    "sessions": 20,
+    "max_triggers": 7000,
+    "fd_limit": 1024,
+    "measure_cmdline_contains": null
+  },
+  "upstream_source_page": "https://archive.apache.org/dist/db/derby/db-derby-10.2.2.0/db-derby-10.2.2.0-src.tar.gz (the apache/derby GitHub mirror has no release tags; file at commit 6d913c602a44008ef820ba2be6446358e4d92e7d, the last change of the file before 10.2.2.0, diff against the tarball file empty)"
+}

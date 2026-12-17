@@ -1,0 +1,5 @@
+{"_comment": "69_Derby_3 (DERBY-2456): one trigger = one ij session (client of the distribution, started inside the target container) calling SYSCS_UTIL.SYSCS_EXPORT_TABLE(APP,T1,/work/tmp/exp_<unique>.del,null,null,NO-SUCH-CODESET): the server opens the output file, OutputStreamWriter throws, the call fails with XIE0I and the FileOutputStream stays open (survey: 1 fd per trigger). The trigger succeeds when XIE0I is answered.",
+ "triggers": [
+  {"id": "leak_export_bad_codeset", "group": "leak", "adapter": "exec", "timeout_s": 60, "events_per_trigger": 1,
+   "spec": {"ok_exit": [0], "cmd": ["bash", "-c", "printf \"connect 'jdbc:derby://localhost:1527/exdb';\\nCALL SYSCS_UTIL.SYSCS_EXPORT_TABLE('APP','T1','/work/tmp/exp_{unique}.del',null,null,'NO-SUCH-CODESET');\\nexit;\\n\" | /usr/lib/jvm/java-11-openjdk-amd64/bin/java -XX:ActiveProcessorCount=2 -jar /work/db-derby-10.2.2.0-bin/lib/derbyrun.jar ij 2>&1 | grep -q XIE0I"]}}
+]}
