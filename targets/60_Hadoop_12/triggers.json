@@ -1,0 +1,5 @@
+{"_comment": "60_Hadoop_12: one trigger = one Kerberos hdfs dfs -ls / (driver/trig.sh) while strace fails the read of the variable whitelist file; the NameNode leaves one FileReader open per connection.",
+ "triggers": [
+  {"id": "leak_kerberos_connection_reload_fails", "group": "leak", "adapter": "exec", "timeout_s": 120, "events_per_trigger": 1,
+   "spec": {"ok_exit": [0], "cmd": ["bash", "/scenario/driver/trig.sh", "{unique}"]}}
+]}

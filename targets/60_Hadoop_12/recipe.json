@@ -1,0 +1,30 @@
+{
+  "num": 60,
+  "name": "60_Hadoop_12",
+  "issue": "HADOOP-11414",
+  "jdk": "11",
+  "resource_class": "file",
+  "melt_bench_commit": "177ab15",
+  "dist": {
+    "url": "https://archive.apache.org/dist/hadoop/common/hadoop-2.6.5/hadoop-2.6.5.tar.gz",
+    "dir": "hadoop-2.6.5",
+    "alg": "sha256",
+    "sha": "001ad18d4b6d0fe542b15ddadba2d092bc97df1c4d2d797381c8d12887691898"
+  },
+  "source": {
+    "url": "https://archive.apache.org/dist/hadoop/common/hadoop-2.6.5/hadoop-2.6.5-src.tar.gz",
+    "checksum_alg": "sha256",
+    "checksum_url_suffix": ".sha256"
+  },
+  "leak_files": [
+    "hadoop-common-project/hadoop-common/src/main/java/org/apache/hadoop/util/FileBasedIPList.java"
+  ],
+  "leak_fd_kind": "file",
+  "run": {
+    "sessions": 20,
+    "max_triggers": 3000,
+    "fd_limit": 1024,
+    "measure_cmdline_contains": null
+  },
+  "upstream_source_page": "https://github.com/apache/hadoop/tree/rel/release-2.6.5 (source archive hadoop-2.6.5-src.tar.gz, line 81 read in both)"
+}

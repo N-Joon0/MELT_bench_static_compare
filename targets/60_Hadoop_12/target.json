@@ -1,0 +1,10 @@
+{
+  "num": 60,
+  "name": "60_Hadoop_12",
+  "lead_id": "R12-07",
+  "project": "Apache Hadoop (hadoop-common FileBasedIPList, NameNode IPC server)",
+  "batch": 2,
+  "jdk": "11",
+  "resource_class_final": "file",
+  "gc_reclaim": "가능"
+}
