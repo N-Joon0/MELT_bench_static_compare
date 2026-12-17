@@ -1,0 +1,13 @@
+{
+  "name": "50_Defold",
+  "issue_id": "Defold Extender 2.12.1 AsyncBuilder.cleanUnusedResults: Files.list stream (UnixDirectoryStream) of the job-result directory is never closed",
+  "port": 9000,
+  "health": {"kind": "tcp", "port": 9000},
+  "boot_script": "boot.sh",
+  "process_match": ["extender-2.12.1.jar"],
+  "triggers_file": "triggers.json",
+  "boot_timeout": 300,
+  "check_wait": 90,
+  "prepare": "bash /scenario/prepare.sh",
+  "prepare_timeout": 300
+}

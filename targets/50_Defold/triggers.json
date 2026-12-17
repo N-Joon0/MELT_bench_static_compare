@@ -1,0 +1,5 @@
+{"_comment": "50_Defold (Defold Extender 2.12.1 AsyncBuilder.cleanUnusedResults): one trigger = mkdir /tmp/results (the job-result directory), wait 2.4 s so that the scheduled cleanup (period 1000 ms) runs twice on the existing directory, rmdir. The cleanup only reaches Files.list while the directory exists, as after a build; each run leaves its DirectoryStream open (survey about 2 directory fds per run, the fds point to the deleted /tmp/results).",
+ "triggers": [
+  {"id": "leak_cleanup_cycle", "group": "leak", "adapter": "exec", "timeout_s": 30, "events_per_trigger": 1,
+   "spec": {"ok_exit": [0], "cmd": ["bash", "-c", "mkdir -p /tmp/results && sleep 2.4 && rmdir /tmp/results 2>/dev/null || rm -rf /tmp/results"]}}
+]}

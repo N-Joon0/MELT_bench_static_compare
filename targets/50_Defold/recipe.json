@@ -1,0 +1,28 @@
+{
+  "num": 50,
+  "name": "50_Defold",
+  "issue": "defold/extender#881",
+  "jdk": "25",
+  "resource_class": "directory",
+  "melt_bench_commit": "177ab15",
+  "dist": {
+    "url": "https://github.com/defold/extender/releases/download/extender-v2.12.1/extender-2.12.1.jar",
+    "dir": "extender-2.12.1.jar",
+    "alg": "sha256",
+    "sha": "2e8278c0ecf8452b4a1a05e92691ba9d38cf1cbc50ab041417330539ba81711b"
+  },
+  "source": {
+    "url": "https://codeload.github.com/defold/extender/tar.gz/refs/tags/extender-v2.12.1"
+  },
+  "leak_files": [
+    "server/src/main/java/com/defold/extender/AsyncBuilder.java"
+  ],
+  "leak_fd_kind": "file",
+  "run": {
+    "sessions": 20,
+    "max_triggers": 13000,
+    "fd_limit": 1024,
+    "measure_cmdline_contains": null
+  },
+  "upstream_source_page": "https://github.com/defold/extender/tree/extender-v2.12.1 (tarball https://codeload.github.com/defold/extender/tar.gz/refs/tags/extender-v2.12.1, tag name only, no published checksum ?)"
+}

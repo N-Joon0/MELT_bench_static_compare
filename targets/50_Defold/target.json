@@ -1,0 +1,10 @@
+{
+  "num": 50,
+  "name": "50_Defold",
+  "lead_id": "R10-17",
+  "project": "Defold Extender (build server)",
+  "batch": 1,
+  "jdk": "25",
+  "resource_class_final": "directory",
+  "gc_reclaim": "불가"
+}
