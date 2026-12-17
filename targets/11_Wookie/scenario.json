@@ -1,0 +1,13 @@
+{
+  "name": "11_Wookie",
+  "issue_id": "Wookie 0.9.1 widget upload keeps the ZipFile of the uploaded widget open",
+  "port": 8080,
+  "health": {"kind": "http", "url": "http://127.0.0.1:8080/wookie/", "ok_codes": [200, 302, 404]},
+  "boot_script": "boot.sh",
+  "process_match": ["org.apache.wookie.server.Start"],
+  "triggers_file": "triggers.json",
+  "boot_timeout": 240,
+  "check_wait": 60,
+  "prepare": "bash /scenario/prepare.sh",
+  "prepare_timeout": 240
+}

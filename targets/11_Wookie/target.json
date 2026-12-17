@@ -1,0 +1,10 @@
+{
+  "num": 11,
+  "name": "11_Wookie",
+  "lead_id": "R02-21",
+  "project": "Apache Wookie",
+  "batch": 2,
+  "jdk": "11",
+  "resource_class_final": "file",
+  "gc_reclaim": "가능"
+}

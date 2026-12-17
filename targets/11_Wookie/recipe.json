@@ -1,0 +1,30 @@
+{
+  "num": 11,
+  "name": "11_Wookie",
+  "issue": "WOOKIE-302",
+  "jdk": "11",
+  "resource_class": "file",
+  "melt_bench_commit": "177ab15",
+  "dist": {
+    "url": "https://archive.apache.org/dist/incubator/wookie/0.9.1-incubating/binary/standalone/apache-wookie-0.9.1-incubating-standalone.tar.gz",
+    "dir": "apache-wookie-0.9.1-incubating-standalone",
+    "alg": "sha512",
+    "sha": "43f24a04247ceaaaf67ed2f7528340a419bb83d8a7f008dc518e081e12d23c8d0a8ce74fd76a97b8ec19e2a0619b7bd90a6573ed559d8d0e9a5b43f6c4fbff62"
+  },
+  "source": {
+    "url": "https://archive.apache.org/dist/incubator/wookie/0.9.1-incubating/source/apache-wookie-0.9.1-incubating-src.tar.gz",
+    "checksum_alg": "sha512",
+    "checksum_url_suffix": ".sha512"
+  },
+  "leak_files": [
+    "parser/java/src/org/apache/wookie/w3c/W3CWidgetFactory.java"
+  ],
+  "leak_fd_kind": "file",
+  "run": {
+    "sessions": 20,
+    "max_triggers": 3000,
+    "fd_limit": 1024,
+    "measure_cmdline_contains": null
+  },
+  "upstream_source_page": "https://github.com/apache/wookie/tree/0.9.1-incubating"
+}

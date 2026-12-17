@@ -1,0 +1,27 @@
+{
+ "_comment": "11_Wookie: one trigger = multipart POST of the shipped todo.wgt to WidgetAdminServlet?operation=UPLOADWIDGET with Basic java:java; the upload leaves the ZipFile of the uploaded widget open (survey: 1.85 fd per trigger incl. unpacked files).",
+ "triggers": [
+  {
+   "id": "leak_upload_widget",
+   "group": "leak",
+   "adapter": "http",
+   "events_per_trigger": 1,
+   "spec": {
+    "steps": [
+     {
+      "method": "POST",
+      "endpoint": "/wookie/admin/WidgetAdminServlet?operation=UPLOADWIDGET",
+      "content_type": "multipart/form-data",
+      "params": {
+       "widgetFile": "@/cache/wookie/todo.wgt"
+      },
+      "headers": {
+       "Authorization": "Basic amF2YTpqYXZh"
+      },
+      "main": true
+     }
+    ]
+   }
+  }
+ ]
+}
