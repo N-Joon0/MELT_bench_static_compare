@@ -1,0 +1,10 @@
+{
+  "num": 27,
+  "name": "27_IoTDB",
+  "lead_id": "R05-09",
+  "project": "Apache IoTDB (ConfigNode and DataNode)",
+  "batch": 1,
+  "jdk": "11",
+  "resource_class_final": "directory",
+  "gc_reclaim": "불가"
+}

@@ -1,0 +1,5 @@
+{"_comment": "27_IoTDB: one trigger = one leader change of the 3-node ConfigNode group (driver/elect.sh): SIGSTOP the leader JVM until another ConfigNode is leader, then SIGCONT. Serialised with flock.",
+ "triggers": [
+  {"id": "leak_leader_change", "group": "leak", "adapter": "exec", "timeout_s": 600, "events_per_trigger": 1,
+   "spec": {"ok_exit": [0], "cmd": ["bash", "/scenario/driver/elect.sh"]}}
+]}

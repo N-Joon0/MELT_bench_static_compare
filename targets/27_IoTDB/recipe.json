@@ -1,0 +1,28 @@
+{
+  "num": 27,
+  "name": "27_IoTDB",
+  "issue": "IOTDB-5118",
+  "jdk": "11",
+  "resource_class": "directory",
+  "melt_bench_commit": "177ab15",
+  "dist": {
+    "url": "https://archive.apache.org/dist/iotdb/1.0.0/apache-iotdb-1.0.0-all-bin.zip",
+    "dir": "apache-iotdb-1.0.0-all-bin",
+    "alg": "sha512",
+    "sha": "917cb6701a4ae70ef45a36b4e453f4eb85f83cd18ba067299e567a4aaf6c9d8dc12facb4b59460fb12ff2bee46524a71fd485bd03faa4fdfe8472781e72e3724"
+  },
+  "source": {
+    "url": "https://codeload.github.com/apache/iotdb/tar.gz/refs/tags/v1.0.0"
+  },
+  "leak_files": [
+    "confignode/src/main/java/org/apache/iotdb/confignode/persistence/ProcedureInfo.java"
+  ],
+  "leak_fd_kind": "file",
+  "run": {
+    "sessions": 20,
+    "max_triggers": 3000,
+    "fd_limit": 1024,
+    "measure_cmdline_contains": null
+  },
+  "upstream_source_page": "https://github.com/apache/iotdb/tree/v1.0.0"
+}

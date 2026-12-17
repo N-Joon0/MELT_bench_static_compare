@@ -1,0 +1,13 @@
+{
+  "name": "27_IoTDB",
+  "issue_id": "IOTDB-5118 (1.0.0): ProcedureInfo.load / ProcedureStore.load never close the Files.list directory stream; runs at every ConfigNode leader start",
+  "port": 22277,
+  "health": {"kind": "tcp", "port": 22277},
+  "boot_script": "boot.sh",
+  "process_match": ["org.apache.iotdb.confignode.service.ConfigNode"],
+  "triggers_file": "triggers.json",
+  "boot_timeout": 400,
+  "check_wait": 60,
+  "prepare": "bash /scenario/prepare.sh",
+  "prepare_timeout": 400
+}
