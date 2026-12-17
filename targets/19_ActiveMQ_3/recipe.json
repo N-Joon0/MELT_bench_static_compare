@@ -1,0 +1,28 @@
+{
+  "num": 19,
+  "name": "19_ActiveMQ_3",
+  "issue": "AMQ-1380",
+  "jdk": "11",
+  "resource_class": "file",
+  "melt_bench_commit": "177ab15",
+  "dist": {
+    "url": "https://archive.apache.org/dist/activemq/apache-activemq/5.2.0/apache-activemq-5.2.0-bin.tar.gz",
+    "dir": "apache-activemq-5.2.0",
+    "alg": "sha1",
+    "sha": "7f8714e5409402e85f2f8478815e929b91a4376f"
+  },
+  "source": {
+    "url": "https://codeload.github.com/apache/activemq-activeio/tar.gz/refs/tags/activeio-3.1.0"
+  },
+  "leak_files": [
+    "activeio-core/src/main/java/org/apache/activeio/journal/active/ControlFile.java"
+  ],
+  "leak_fd_kind": "file",
+  "run": {
+    "sessions": 20,
+    "max_triggers": 58000,
+    "fd_limit": 1024,
+    "measure_cmdline_contains": null
+  },
+  "upstream_source_page": "https://archive.apache.org/dist/activemq/apache-activemq/5.2.0/apache-activemq-5.2.0-src.tar.gz (activemq side, JournalPersistenceAdapterFactory.createJournal); activeio side at https://github.com/apache/activemq-activeio/tree/activeio-3.1.0"
+}

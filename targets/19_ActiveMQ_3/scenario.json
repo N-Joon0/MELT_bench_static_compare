@@ -1,0 +1,13 @@
+{
+  "name": "19_ActiveMQ_3",
+  "issue_id": "ActiveMQ 5.2.0 journaledJDBC slave polling a locked journal leaves the ControlFile fd open (one per 10 s retry)",
+  "port": 61616,
+  "health": {"kind": "tcp", "port": 61616},
+  "boot_script": "boot.sh",
+  "process_match": ["slave.xml"],
+  "triggers_file": "triggers.json",
+  "boot_timeout": 240,
+  "check_wait": 60,
+  "prepare": "bash /scenario/prepare.sh",
+  "prepare_timeout": 300
+}

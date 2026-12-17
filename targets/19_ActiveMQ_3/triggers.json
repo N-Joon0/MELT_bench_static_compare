@@ -1,0 +1,5 @@
+{"_comment": "19_ActiveMQ_3: the leak needs no client call. The slave broker polls the locked journal every 10 s and leaves one control-file fd per attempt (survey: 1 fd per 10 s). One trigger = wait 10 s (exec adapter, sleep), so one trigger is one retry of the slave.",
+ "triggers": [
+  {"id": "leak_wait_retry", "group": "leak", "adapter": "exec", "timeout_s": 30, "events_per_trigger": 1,
+   "spec": {"ok_exit": [0], "cmd": ["sleep", "10"]}}
+]}

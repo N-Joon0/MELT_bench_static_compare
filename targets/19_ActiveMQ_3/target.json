@@ -1,0 +1,10 @@
+{
+  "num": 19,
+  "name": "19_ActiveMQ_3",
+  "lead_id": "R04-03",
+  "project": "Apache ActiveMQ (activeio journal, Shared-File-System slave)",
+  "batch": 2,
+  "jdk": "11",
+  "resource_class_final": "file",
+  "gc_reclaim": "가능"
+}
