@@ -1,0 +1,10 @@
+{
+  "num": 22,
+  "name": "22_Jenkins",
+  "lead_id": "R04-37",
+  "project": "Jenkins (core controller)",
+  "batch": 2,
+  "jdk": "11",
+  "resource_class_final": "file",
+  "gc_reclaim": "가능"
+}

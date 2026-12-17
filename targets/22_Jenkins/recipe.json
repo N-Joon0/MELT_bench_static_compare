@@ -1,0 +1,28 @@
+{
+  "num": 22,
+  "name": "22_Jenkins",
+  "issue": "JENKINS-64632 (jenkinsci/jenkins#11879)",
+  "jdk": "11",
+  "resource_class": "file",
+  "melt_bench_commit": "177ab15",
+  "dist": {
+    "url": "https://get.jenkins.io/war-stable/2.263.2/jenkins.war",
+    "dir": "jenkins.war",
+    "alg": "sha256",
+    "sha": "89d054193d541b8d542f61e13262daf842b13fd5c04bfdc52765c70346f0878e"
+  },
+  "source": {
+    "url": "https://github.com/jenkinsci/jenkins/archive/refs/tags/jenkins-2.263.2.tar.gz"
+  },
+  "leak_files": [
+    "core/src/main/java/hudson/model/DirectoryBrowserSupport.java"
+  ],
+  "leak_fd_kind": "file",
+  "run": {
+    "sessions": 20,
+    "max_triggers": 3000,
+    "fd_limit": 1024,
+    "measure_cmdline_contains": null
+  },
+  "upstream_source_page": "https://github.com/jenkinsci/jenkins/tree/jenkins-2.263.2"
+}

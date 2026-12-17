@@ -1,0 +1,21 @@
+{
+  "name": "22_Jenkins",
+  "issue_id": "Jenkins 2.263.2 (DirectoryBrowserSupport.serveFile keeps the served file open)",
+  "port": 8080,
+  "health": {
+    "kind": "http",
+    "url": "http://127.0.0.1:8080/login",
+    "ok_codes": [
+      200
+    ]
+  },
+  "boot_script": "boot.sh",
+  "process_match": [
+    "jenkins.war"
+  ],
+  "triggers_file": "triggers.json",
+  "boot_timeout": 240,
+  "check_wait": 60,
+  "prepare": "bash /scenario/prepare.sh",
+  "prepare_timeout": 240
+}

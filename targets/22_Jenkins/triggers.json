@@ -1,0 +1,5 @@
+{"_comment": "22_Jenkins: one trigger = GET /userContent/icon.png (a static file served by DirectoryBrowserSupport.serveFile); every request leaves one fd on the file open (survey: 1 fd per trigger, 0 after a forced GC).",
+ "triggers": [
+  {"id": "leak_usercontent", "group": "leak", "adapter": "http", "events_per_trigger": 1, "spec": {"steps": [
+    {"method": "GET", "endpoint": "/userContent/icon.png", "main": true}]}}
+]}
