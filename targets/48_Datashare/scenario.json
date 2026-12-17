@@ -1,0 +1,13 @@
+{
+  "name": "48_Datashare",
+  "issue_id": "ICIJ/extract#69 (extract 9.15.3 EmbeddedDocumentExtractor.extract leaves the root file FileInputStream open; Datashare 21.15.4)",
+  "port": 8080,
+  "health": {"kind": "tcp", "port": 8080},
+  "boot_script": "boot.sh",
+  "process_match": ["datashare-dist-21.15.4-all.jar --mode LOCAL"],
+  "triggers_file": "triggers.json",
+  "boot_timeout": 1200,
+  "check_wait": 120,
+  "prepare": "bash /scenario/prepare.sh",
+  "prepare_timeout": 600
+}

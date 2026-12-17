@@ -1,0 +1,22 @@
+{
+ "_comment": "48_Datashare (ICIJ/extract#69): one trigger = GET /api/local-datashare/documents/src/<embedded document id>?routing=<root document id> for the embedded text file of a root zip that no request has touched yet (prepare.sh wrote one id pair per root zip to /work/run/pairs.txt; the trigger pops one line under flock): the artifact cache is empty for it, so EmbeddedDocumentExtractor.extract parses the root file with new FileInputStream and leaves it open (survey 2 fds on the root zip and 1 on the artifact raw file per request). RECYCLING (2026-12-15, user decision 48 A): the popped pair goes to the end of pairs.txt and the artifact cache directory of the embedded document (/work/artifacts/local-datashare/<id[0:2]>/<id[2:4]>/<id>) is removed before the request, so the cache entry is empty again and the leak path runs for every request, not only for the first 600.",
+ "triggers": [
+  {
+   "id": "leak_embedded_source",
+   "group": "leak",
+   "adapter": "exec",
+   "timeout_s": 90,
+   "events_per_trigger": 1,
+   "spec": {
+    "ok_exit": [
+     0
+    ],
+    "cmd": [
+     "bash",
+     "-c",
+     "L=$(flock /work/run/pairs.lock bash -c 'l=$(head -n1 /work/run/pairs.txt); sed -i 1d /work/run/pairs.txt; [ -n \"$l\" ] && echo \"$l\" >> /work/run/pairs.txt; echo \"$l\"'); set -- $L; [ -n \"$2\" ] || { echo 'no unused root document left' >&2; exit 1; }; rm -rf \"/work/artifacts/local-datashare/${1:0:2}/${1:2:2}/$1\"; curl -sf -o /dev/null -m 80 \"http://127.0.0.1:8080/api/local-datashare/documents/src/$1?routing=$2\""
+    ]
+   }
+  }
+ ]
+}

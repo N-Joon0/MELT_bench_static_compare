@@ -1,0 +1,10 @@
+{
+  "num": 48,
+  "name": "48_Datashare",
+  "lead_id": "R09-23",
+  "project": "ICIJ Datashare (bundles the ICIJ extract library)",
+  "batch": 2,
+  "jdk": "21",
+  "resource_class_final": "file",
+  "gc_reclaim": "가능"
+}
