@@ -1,0 +1,30 @@
+{
+  "num": 65,
+  "name": "65_ServiceMix",
+  "issue": "SM-2153",
+  "jdk": "11",
+  "resource_class": "file",
+  "melt_bench_commit": "177ab15",
+  "dist": {
+    "url": "https://archive.apache.org/dist/servicemix/servicemix-3/3.4.0/apache-servicemix-3.4.0.tar.gz",
+    "dir": "apache-servicemix-3.4.0",
+    "alg": "sha1",
+    "sha": "099f43196790565f88c08fd7a72dda6345cfc97e"
+  },
+  "source": {
+    "url": "https://archive.apache.org/dist/servicemix/servicemix-3/3.4.0/apache-servicemix-3.4.0-src.tar.gz",
+    "checksum_alg": "sha1",
+    "checksum_url_suffix": ".sha1"
+  },
+  "leak_files": [
+    "src/core/servicemix-core/src/main/java/org/apache/servicemix/jbi/security/login/PropertiesLoginModule.java"
+  ],
+  "leak_fd_kind": "file",
+  "run": {
+    "sessions": 20,
+    "max_triggers": 3000,
+    "fd_limit": 1024,
+    "measure_cmdline_contains": null
+  },
+  "upstream_source_page": "https://github.com/apache/servicemix3/tree/servicemix-3.4.0 (apache/servicemix3 git mirror tag servicemix-3.4.0; also the source archive above)"
+}

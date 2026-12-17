@@ -1,0 +1,13 @@
+{
+  "name": "65_ServiceMix",
+  "issue_id": "SM-2153 (ServiceMix 3.4.0 PropertiesLoginModule.login leaves the users and groups property files open)",
+  "port": 1099,
+  "health": {"kind": "tcp", "port": 1099},
+  "boot_script": "boot.sh",
+  "process_match": ["org.codehaus.classworlds.Launcher"],
+  "triggers_file": "triggers.json",
+  "boot_timeout": 240,
+  "check_wait": 60,
+  "prepare": "bash /scenario/prepare.sh",
+  "prepare_timeout": 240
+}

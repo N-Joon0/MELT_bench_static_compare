@@ -1,0 +1,5 @@
+{"_comment": "65_ServiceMix (SM-2153): one trigger = one JMX remote login with smx/smx (driver/JmxLogin.java, single-file launcher inside the target container) against service:jmx:rmi:///jndi/rmi://localhost:1099/jmxrmi; the JAAS login runs PropertiesLoginModule.login, which leaves conf/users-passwords.properties and conf/groups.properties open (survey: 2 fds per trigger).",
+ "triggers": [
+  {"id": "leak_jmx_login", "group": "leak", "adapter": "exec", "timeout_s": 60, "events_per_trigger": 1,
+   "spec": {"ok_exit": [0], "cmd": ["bash", "-c", "/usr/lib/jvm/java-11-openjdk-amd64/bin/java -XX:ActiveProcessorCount=2 /scenario/driver/JmxLogin.java | grep -q 'login ok'"]}}
+]}

@@ -1,0 +1,10 @@
+{
+  "num": 65,
+  "name": "65_ServiceMix",
+  "lead_id": "R13-07",
+  "project": "Apache ServiceMix 3 (JBI container core)",
+  "batch": 2,
+  "jdk": "11",
+  "resource_class_final": "file",
+  "gc_reclaim": "가능"
+}
