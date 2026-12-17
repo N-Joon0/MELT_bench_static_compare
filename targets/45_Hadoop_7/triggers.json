@@ -1,0 +1,6 @@
+{"_comment": "45_Hadoop_7 (HDFS-17978): one trigger = one fresh `hdfs dfs -cat /f1` (short-circuit read, client JVM started inside the target container) of the file whose block meta file prepare.sh deleted: DataNode.requestShortCircuitFdsForRead opens the block file, getMetaDataInputStream throws FileNotFoundException, the block fd stays open (survey 1 fd per trigger). The client may fall back to a normal read, so every exit code is accepted.",
+ "triggers": [
+  {"id": "leak_short_circuit_read", "group": "leak", "adapter": "exec", "timeout_s": 90, "events_per_trigger": 1,
+   "spec": {"ok_exit": [0, 1], "env": {"JAVA_HOME": "/usr/lib/jvm/java-17-openjdk-amd64", "HADOOP_CONF_DIR": "/work/run/conf", "JAVA_TOOL_OPTIONS": "-XX:ActiveProcessorCount=2"},
+            "cmd": ["bash", "-c", "/work/hadoop-3.5.0/bin/hdfs dfs -cat /f1 > /dev/null 2>&1; exit 0"]}}
+]}

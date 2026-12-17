@@ -1,0 +1,30 @@
+{
+  "num": 45,
+  "name": "45_Hadoop_7",
+  "issue": "HDFS-17978",
+  "jdk": "17",
+  "resource_class": "file",
+  "melt_bench_commit": "177ab15",
+  "dist": {
+    "url": "https://archive.apache.org/dist/hadoop/common/hadoop-3.5.0/hadoop-3.5.0.tar.gz",
+    "dir": "hadoop-3.5.0",
+    "alg": "sha512",
+    "sha": "04ab94496cc00c8b7a28d03f6308eff8d2a4e7f37a9da5e8e086e4d6fc990e7a94d661908f6a6136039536efb362614b8aecdef185b5fb8ed588f0b152c7aa16"
+  },
+  "source": {
+    "url": "https://archive.apache.org/dist/hadoop/common/hadoop-3.5.0/hadoop-3.5.0-src.tar.gz",
+    "checksum_alg": "sha512",
+    "checksum_url_suffix": ".sha512"
+  },
+  "leak_files": [
+    "hadoop-hdfs-project/hadoop-hdfs/src/main/java/org/apache/hadoop/hdfs/server/datanode/DataNode.java"
+  ],
+  "leak_fd_kind": "file",
+  "run": {
+    "sessions": 20,
+    "max_triggers": 58000,
+    "fd_limit": 1024,
+    "measure_cmdline_contains": null
+  },
+  "upstream_source_page": "https://dlcdn.apache.org/hadoop/common/hadoop-3.5.0/hadoop-3.5.0-src.tar.gz (sha512 90c4f187af0606443523249a40c9af487bd0bbee7af3ff777492f5b5198e599583d07e4d55f569e39842e3304a605e929babf6bbea7d7683c7fac0523147ab0b, published, equal); tag https://github.com/apache/hadoop/tree/rel/release-3.5.0"
+}

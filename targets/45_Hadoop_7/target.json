@@ -1,0 +1,10 @@
+{
+  "num": 45,
+  "name": "45_Hadoop_7",
+  "lead_id": "R09-04",
+  "project": "Apache Hadoop HDFS DataNode",
+  "batch": 2,
+  "jdk": "17",
+  "resource_class_final": "file",
+  "gc_reclaim": "가능"
+}
