@@ -1,0 +1,13 @@
+{
+  "name": "86_Ozone",
+  "issue_id": "HDDS-2481 (Ozone 0.4.1-alpha TarContainerPacker.includePath leaves the DirectoryStream of Files.list open)",
+  "port": 9859,
+  "health": {"kind": "tcp", "port": 9859},
+  "boot_script": "boot.sh",
+  "process_match": ["melt.node=dn"],
+  "triggers_file": "triggers.json",
+  "prepare": "bash /scenario/prepare.sh",
+  "prepare_timeout": 400,
+  "boot_timeout": 300,
+  "check_wait": 90
+}

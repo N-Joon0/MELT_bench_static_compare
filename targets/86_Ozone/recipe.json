@@ -1,0 +1,30 @@
+{
+  "num": 86,
+  "name": "86_Ozone",
+  "issue": "HDDS-2481",
+  "jdk": "11",
+  "resource_class": "directory",
+  "melt_bench_commit": "177ab15",
+  "dist": {
+    "url": "https://archive.apache.org/dist/hadoop/ozone/ozone-0.4.1-alpha/hadoop-ozone-0.4.1-alpha.tar.gz",
+    "dir": "ozone-0.4.1-alpha",
+    "alg": "sha512",
+    "sha": "725afaa7124f04ce4686db847b3cf4d2a6c4d3830d1deebfcadd4d994db5be96e50f1edada93b3ec165774ff0716d2d68ef801e629ff1a9defe44419bdde2eb3"
+  },
+  "source": {
+    "url": "https://archive.apache.org/dist/hadoop/ozone/ozone-0.4.1-alpha/hadoop-ozone-0.4.1-alpha-src.tar.gz",
+    "checksum_alg": "sha512",
+    "checksum_url_suffix": ".sha512"
+  },
+  "leak_files": [
+    "hadoop-hdds/container-service/src/main/java/org/apache/hadoop/ozone/container/keyvalue/TarContainerPacker.java"
+  ],
+  "leak_fd_kind": "file",
+  "run": {
+    "sessions": 20,
+    "max_triggers": 3000,
+    "fd_limit": 1024,
+    "measure_cmdline_contains": null
+  },
+  "upstream_source_page": "https://github.com/apache/hadoop/tree/ozone-0.4.1-alpha"
+}

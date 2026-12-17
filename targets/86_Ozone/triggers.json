@@ -1,0 +1,5 @@
+{"_comment": "86_Ozone: one trigger = one replication download of container 1 from the datanode on its standalone gRPC port 9859 (the call a peer datanode makes when SCM re-replicates a container): GrpcReplicationClient.download -> GrpcReplicationService -> OnDemandContainerReplicationSource.copyData -> TarContainerPacker.pack -> includePath, which leaves the DirectoryStream of Files.list open (2 includePath calls per pack, 2 fds per leaked stream = 4 directory fds per download). The client is the survey's Dl.java (driver/Dl.java), compiled by prepare.sh, run inside the target container (one JVM start per trigger). The leaked streams become unreachable and are never closed by the JDK (no Cleaner).",
+ "triggers": [
+  {"id": "leak_container_download", "group": "leak", "adapter": "exec", "timeout_s": 120, "events_per_trigger": 1,
+   "spec": {"ok_exit": [0], "cmd": ["bash", "-c", "export JAVA_HOME=/usr/lib/jvm/java-11-openjdk-amd64 JAVA_TOOL_OPTIONS=-XX:ActiveProcessorCount=4; mkdir -p /work/tmp/dlout; $JAVA_HOME/bin/java -cp \"/work/tmp/classes:/work/ozone-0.4.1-alpha/share/ozone/lib/*\" Dl 127.0.0.1 9859 1 1 /work/tmp/dlout 2>&1 | grep -q '^download 1 ok'"]}}
+]}
