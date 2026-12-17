@@ -1,0 +1,30 @@
+{
+  "num": 70,
+  "name": "70_Geode_2",
+  "issue": "GEODE-9742",
+  "jdk": "11",
+  "resource_class": "directory",
+  "melt_bench_commit": "177ab15",
+  "dist": {
+    "url": "https://archive.apache.org/dist/geode/1.14.4/apache-geode-1.14.4.tgz",
+    "dir": "apache-geode-1.14.4",
+    "alg": "sha256",
+    "sha": "7dd214f41d2bb1187efc83f054028e6f747a7d4ec7c417dcd003edbcd1e1f59b"
+  },
+  "source": {
+    "url": "https://archive.apache.org/dist/geode/1.14.4/apache-geode-1.14.4-src.tgz",
+    "checksum_alg": "sha256",
+    "checksum_url_suffix": ".sha256"
+  },
+  "leak_files": [
+    "geode-gfsh/src/main/java/org/apache/geode/management/internal/cli/util/LogExporter.java"
+  ],
+  "leak_fd_kind": "file",
+  "run": {
+    "sessions": 20,
+    "max_triggers": 3000,
+    "fd_limit": 1024,
+    "measure_cmdline_contains": null
+  },
+  "upstream_source_page": "https://github.com/apache/geode/tree/rel/v1.14.4 (source archive apache-geode-1.14.4-src.tgz holds the same files)"
+}

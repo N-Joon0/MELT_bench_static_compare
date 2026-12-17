@@ -1,0 +1,10 @@
+{
+  "num": 70,
+  "name": "70_Geode_2",
+  "lead_id": "R14-20",
+  "project": "Apache Geode (cluster configuration zip, gfsh log export)",
+  "batch": 1,
+  "jdk": "11",
+  "resource_class_final": "directory",
+  "gc_reclaim": "불가"
+}

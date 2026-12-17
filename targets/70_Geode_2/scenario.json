@@ -1,0 +1,11 @@
+{
+  "name": "70_Geode_2",
+  "issue_id": "GEODE gfsh export logs: LogExporter.findFiles leaks the Files.list stream (Geode 1.14.4, lead R13-12)",
+  "port": 40404,
+  "health": {"kind": "tcp", "port": 40404},
+  "boot_script": "boot.sh",
+  "process_match": ["melt.node=s1"],
+  "triggers_file": "triggers.json",
+  "boot_timeout": 300,
+  "check_wait": 120
+}
