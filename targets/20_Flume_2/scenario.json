@@ -1,0 +1,13 @@
+{
+  "name": "20_Flume_2",
+  "issue_id": "FLUME-248 (Flume 0.9.1+29 TailSource.Cursor.checkForUpdates overwrites the RandomAccessFile without closing the previous one)",
+  "port": 35862,
+  "health": {"kind": "tcp", "port": 35862},
+  "boot_script": "boot.sh",
+  "process_match": ["com.cloudera.flume.agent.FlumeNode"],
+  "triggers_file": "triggers.json",
+  "boot_timeout": 240,
+  "check_wait": 60,
+  "prepare": "bash /scenario/prepare.sh",
+  "prepare_timeout": 400
+}

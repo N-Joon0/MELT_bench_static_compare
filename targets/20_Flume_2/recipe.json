@@ -1,0 +1,28 @@
+{
+  "num": 20,
+  "name": "20_Flume_2",
+  "issue": "FLUME-248",
+  "jdk": "11",
+  "resource_class": "file",
+  "melt_bench_commit": "177ab15",
+  "dist": {
+    "url": "https://archive.cloudera.com/cdh/3/flume-0.9.1+29.tar.gz",
+    "dir": "flume-0.9.1+29",
+    "alg": "sha512",
+    "sha": "55f1cf457f1de082e438cff4e44cbdcfbdcbf53df085953c48ea8fdb1029e209a8fdfe74cf0dfbeb6cb5f1a0c4ee44c718e2434993b9a04c20d13f7bd237ea5a"
+  },
+  "source": {
+    "url": "https://github.com/cloudera/flume/archive/refs/tags/v0.9.1u1.tar.gz"
+  },
+  "leak_files": [
+    "src/java/com/cloudera/flume/handlers/text/TailSource.java"
+  ],
+  "leak_fd_kind": "file",
+  "run": {
+    "sessions": 20,
+    "max_triggers": 86000,
+    "fd_limit": 1024,
+    "measure_cmdline_contains": null
+  },
+  "upstream_source_page": "https://github.com/cloudera/flume/tree/v0.9.1u1"
+}
