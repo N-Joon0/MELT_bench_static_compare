@@ -1,0 +1,10 @@
+{
+  "num": 16,
+  "name": "16_ActiveMQ_2",
+  "lead_id": "R03-09",
+  "project": "Apache ActiveMQ (embedded fileserver)",
+  "batch": 2,
+  "jdk": "11",
+  "resource_class_final": "file",
+  "gc_reclaim": "가능"
+}

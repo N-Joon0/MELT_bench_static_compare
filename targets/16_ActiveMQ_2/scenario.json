@@ -1,0 +1,13 @@
+{
+  "name": "16_ActiveMQ_2",
+  "issue_id": "ActiveMQ 5.3.2 fileserver PUT (BlobMessage upload) keeps the FileOutputStream open",
+  "port": 8161,
+  "health": {"kind": "tcp", "port": 8161},
+  "boot_script": "boot.sh",
+  "process_match": ["activemq.home="],
+  "triggers_file": "triggers.json",
+  "boot_timeout": 180,
+  "check_wait": 60,
+  "prepare": "bash /scenario/prepare.sh",
+  "prepare_timeout": 240
+}

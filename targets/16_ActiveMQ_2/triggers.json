@@ -1,0 +1,5 @@
+{"_comment": "16_ActiveMQ_2: one trigger = HTTP PUT of a small payload to /fileserver/blob<unique>.bin (what a BlobMessage upload with uploadUrl=http://host:8161/fileserver/ does); the server creates the file and leaves its FileOutputStream open (survey: 1 fd per trigger).",
+ "triggers": [
+  {"id": "leak_blob_put", "group": "leak", "adapter": "http", "events_per_trigger": 1, "spec": {"steps": [
+    {"method": "PUT", "endpoint": "/fileserver/blob{unique}.bin", "body": "payload-{unique}", "main": true}]}}
+]}
