@@ -1,0 +1,10 @@
+{
+  "num": 75,
+  "name": "75_Storm",
+  "lead_id": "R15-04",
+  "project": "Apache Storm (supervisor/nimbus, ServerUtils)",
+  "batch": 2,
+  "jdk": "11",
+  "resource_class_final": "file",
+  "gc_reclaim": "가능"
+}

@@ -1,0 +1,30 @@
+{
+  "num": 75,
+  "name": "75_Storm",
+  "issue": "STORM-3159",
+  "jdk": "11",
+  "resource_class": "file",
+  "melt_bench_commit": "177ab15",
+  "dist": {
+    "url": "https://archive.apache.org/dist/storm/apache-storm-1.2.4/apache-storm-1.2.4.tar.gz",
+    "dir": "apache-storm-1.2.4",
+    "alg": "sha512",
+    "sha": "fef97960cf69e1766aa499981502ea9fb72c45d6a73e11a1465ff5f6936bfd35a072abcf2a7235efc170dcfe73ffbcf0a78dd1d3087f24e18c7c9427becfac99"
+  },
+  "source": {
+    "url": "https://archive.apache.org/dist/storm/apache-storm-1.2.4/apache-storm-1.2.4-src.tar.gz",
+    "checksum_alg": "sha512",
+    "checksum_url_suffix": ".sha512"
+  },
+  "leak_files": [
+    "storm-core/src/jvm/org/apache/storm/utils/Utils.java"
+  ],
+  "leak_fd_kind": "file",
+  "run": {
+    "sessions": 20,
+    "max_triggers": 62801000,
+    "fd_limit": 1024,
+    "measure_cmdline_contains": null
+  },
+  "upstream_source_page": "https://github.com/apache/storm/tree/v1.2.4 (source archive apache-storm-1.2.4-src.tar.gz holds the same Utils.java and logviewer.clj)"
+}

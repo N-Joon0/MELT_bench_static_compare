@@ -1,0 +1,5 @@
+{"_comment": "75_Storm: one trigger = GET /log?file=topo-1-1%2F6700%2Fworker.log.gz (a zero-length .gz in workers-artifacts): the log page calls Utils/zipFileSize, raf.seek(-4) throws, the answer is HTTP 500 by design and one RandomAccessFile stays open (survey: 1 fd per trigger).",
+ "triggers": [
+  {"id": "leak_empty_gz", "group": "leak", "adapter": "http", "events_per_trigger": 1, "spec": {"steps": [
+    {"method": "GET", "endpoint": "/log", "params": {"file": "topo-1-1/6700/worker.log.gz"}, "main": true}]}}
+]}

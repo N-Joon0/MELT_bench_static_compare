@@ -1,0 +1,13 @@
+{
+  "name": "75_Storm",
+  "issue_id": "Storm 1.2.4 logviewer log page of an empty .gz worker log keeps the RandomAccessFile open (HTTP 500 by design)",
+  "port": 8000,
+  "health": {"kind": "tcp", "port": 8000},
+  "boot_script": "boot.sh",
+  "process_match": ["logviewer"],
+  "triggers_file": "triggers.json",
+  "boot_timeout": 120,
+  "check_wait": 60,
+  "prepare": "bash /scenario/prepare.sh",
+  "prepare_timeout": 240
+}
