@@ -1,0 +1,13 @@
+{
+  "name": "56_Cassandra_2",
+  "issue_id": "CASSANDRA-3257 (Cassandra 0.8.6 SSLFactory.createSSLContext leaves the keystore and truststore open on every outbound internode connect)",
+  "port": 9160,
+  "health": {"kind": "tcp", "port": 9160},
+  "boot_script": "boot.sh",
+  "process_match": ["/work/conf1:"],
+  "triggers_file": "triggers.json",
+  "boot_timeout": 400,
+  "check_wait": 90,
+  "prepare": "bash /scenario/prepare.sh",
+  "prepare_timeout": 400
+}

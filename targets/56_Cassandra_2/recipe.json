@@ -1,0 +1,30 @@
+{
+  "num": 56,
+  "name": "56_Cassandra_2",
+  "issue": "CASSANDRA-3257",
+  "jdk": "11",
+  "resource_class": "file",
+  "melt_bench_commit": "177ab15",
+  "dist": {
+    "url": "https://archive.apache.org/dist/cassandra/0.8.6/apache-cassandra-0.8.6-bin.tar.gz",
+    "dir": "apache-cassandra-0.8.6",
+    "alg": "sha1",
+    "sha": "f66da219166e7d14d1e43383e48ae7d883fbb390"
+  },
+  "source": {
+    "url": "https://archive.apache.org/dist/cassandra/0.8.6/apache-cassandra-0.8.6-src.tar.gz",
+    "checksum_alg": "sha1",
+    "checksum_url_suffix": ".sha1"
+  },
+  "leak_files": [
+    "src/java/org/apache/cassandra/security/SSLFactory.java"
+  ],
+  "leak_fd_kind": "file",
+  "run": {
+    "sessions": 20,
+    "max_triggers": 55000,
+    "fd_limit": 1024,
+    "measure_cmdline_contains": null
+  },
+  "upstream_source_page": "https://github.com/apache/cassandra/tree/cassandra-0.8.6 (source archive https://archive.apache.org/dist/cassandra/0.8.6/apache-cassandra-0.8.6-src.tar.gz)"
+}

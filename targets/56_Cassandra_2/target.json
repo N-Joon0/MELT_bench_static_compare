@@ -1,0 +1,10 @@
+{
+  "num": 56,
+  "name": "56_Cassandra_2",
+  "lead_id": "R11-17",
+  "project": "Apache Cassandra (internode encryption)",
+  "batch": 2,
+  "jdk": "11",
+  "resource_class_final": "file",
+  "gc_reclaim": "가능"
+}
