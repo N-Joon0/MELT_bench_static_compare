@@ -69,10 +69,11 @@ EMFILE is recognised by any of: (fd) a measured server process has at least 1021
 (note) an EMFILE-note JDK, optional. Every trigger is followed by a read of `/proc/<pid>/fd`, so the number of triggers at EMFILE and the fd growth per trigger are exact.
 Results: `results/T/<run>/{result.json, fd_series.csv, failures.log, summary.json}` and a line in `results/INDEX.md`.
 
-**baseline** (`sc.py baseline T`). Run 1 uses the shipped (original) jars and must reach EMFILE. Run 2 (control) uses the rebuilt, unpatched jars and must reach EMFILE after about the same number of
-triggers (+-25 %, at least +-30 triggers). Both pass -> `results/T/reference.json` with `control_verdict: PASS`. `evaluate` refuses to run without a passing reference (`--force` overrides).
+**baseline** (`sc.py baseline T`). Run 1 uses the shipped (original) jars and must reach EMFILE. Run 2 (control) uses the rebuilt, unpatched jars and must reach EMFILE as well. The two trigger counts are not compared (they differ from run to run with 20 concurrent sessions); the ratio is written to the reference as `rebuilt_over_original`.
+Both reach EMFILE -> `results/T/reference.json` with `control_verdict: PASS` and the fixed trigger budget of the target, `budget_triggers` = 1.5 x the larger of the two EMFILE counts, rounded up to 100.
+`evaluate` refuses to run without a passing reference (`--force` overrides).
 
-**evaluate** (`sc.py evaluate T --patched-dir D`). reset -> build patched -> boot -> exhaust with a budget of max(1.5 x reference EMFILE trigger count, reference + 100) -> verdict:
+**evaluate** (`sc.py evaluate T --patched-dir D`). reset -> build patched -> boot -> exhaust with the fixed budget `budget_triggers` of the target (the same number for every tool and every re-run; `recipe.json` `run.min_budget_triggers` can raise it, `--max-triggers N` replaces it, `--factor F` replaces it by max(F x original EMFILE count, original + 100)) -> verdict:
 
 | verdict | meaning |
 |---|---|

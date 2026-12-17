@@ -247,7 +247,7 @@ def build(t, variant, patched_dir=None):
         dx(t, ["bash", "-c", "rm -rf /build/patched && mkdir -p /build"])
         run(["docker", "cp", os.path.abspath(patched_dir) + "/.", f"{cname(t)}:/build/patched"])
     cmd = ["python3", "-I", "/sc/sc_build.py", "--variant", variant] + (["--patched-dir", "/build/patched"] if variant == "patched" else [])
-    if variant == "patched" and recipe(t).get("evaluate_deps") == "maven":
+    if recipe(t).get("evaluate_deps") == "maven":                # both variants: the rebuild control needs the same compile-time dependencies as the patched build
         stage = eval_deps_stage(t)                              # compile-time jars of the project that the shipped distribution lacks (provided scope), appended to the javac classpath only
         dx(t, ["bash", "-c", "rm -rf /build/extra_libs && mkdir -p /build/extra_libs"])
         run(["docker", "cp", stage + "/.", f"{cname(t)}:/build/extra_libs"])
@@ -436,6 +436,12 @@ def at(res):
     return res.get("emfile_first_done") if res and res.get("emfile_reached") else None
 
 
+def budget_for(n_orig, n_reb):
+    """Fixed trigger budget of a target, stored in reference.json: 1.5 x the larger EMFILE point of the two reference runs, rounded UP to 100. evaluate sends this number for every tool."""
+    base = max(x for x in (n_orig, n_reb) if x)
+    return int(math.ceil(1.5 * base / 100.0) * 100)
+
+
 def cmd_baseline(a):
     t = resolve(a.target)
     ref_path = f"{ROOT}/results/{t}/reference.json"
@@ -448,13 +454,11 @@ def cmd_baseline(a):
     r2, b2, tm2, n2 = cycle(t, "rebuilt", "rebuilt", None, a.max_triggers, a.sessions)
     save_run(t, n2, {"line": f"rebuilt control: EMFILE at {at(r2)}", "result": r2, "build": b2})
     n_orig, n_reb = at(r1), at(r2)
-    ok = n_reb is not None and abs(n_reb - n_orig) <= max(0.25 * n_orig, 30)
-    if (recipe(t).get("run") or {}).get("emfile_only_verdict"):      # restart-style trigger with 20 concurrent sessions (80_Artemis_4): triggers to EMFILE vary 58..230 between identical runs, so the control only has to reach EMFILE as well
-        ok = n_reb is not None
+    ok = n_reb is not None      # control = the rebuilt build reproduces EMFILE as well. The trigger counts differ between identical runs (20 concurrent sessions, load of the host), so the count is not compared; the ratio is recorded in reference.json
     verdict = "PASS" if ok else "FAIL"
     ref = {"target": t, "date": str(datetime.datetime.now()), "original": {"run": n1, "emfile_at_completed": n_orig, "fd_growth_per_trigger": r1.get("fd_growth_per_trigger"),
            "seconds": r1.get("seconds")}, "rebuilt": {"run": n2, "emfile_at_completed": n_reb, "fd_growth_per_trigger": (r2 or {}).get("fd_growth_per_trigger"),
-           "compile_s": (b2 or {}).get("compile_s"), "build_status": (b2 or {}).get("status")}, "control_verdict": verdict, "sessions": r1.get("sessions"), "max_triggers_used": r1.get("max_triggers")}
+           "compile_s": (b2 or {}).get("compile_s"), "build_status": (b2 or {}).get("status")}, "control_verdict": verdict, "budget_triggers": budget_for(n_orig, n_reb), "rebuilt_over_original": (round(n_reb / n_orig, 2) if n_reb and n_orig else None), "sessions": r1.get("sessions"), "max_triggers_used": r1.get("max_triggers")}
     os.makedirs(os.path.dirname(ref_path), exist_ok=True)
     json.dump(ref, open(ref_path, "w"), indent=1)
     log(f"{t}: control {verdict}: original EMFILE at {n_orig}, rebuilt at {n_reb}")
@@ -480,7 +484,12 @@ def cmd_evaluate(a):
     n_ref = ref["original"]["emfile_at_completed"]
     run_cfg = recipe(t).get("run") or {}
     only_emfile = bool(run_cfg.get("emfile_only_verdict"))       # restart-style trigger (80_Artemis_4): server restarts and ~98% failed triggers are normal, fd growth per trigger is meaningless; the verdict is only "no EMFILE within the budget"
-    budget = a.max_triggers or max(math.ceil(a.factor * n_ref), n_ref + 100, int(run_cfg.get("min_budget_triggers") or 0))     # at least 100 triggers beyond the reference EMFILE point
+    if a.max_triggers:
+        budget = a.max_triggers
+    elif a.factor is None and ref.get("budget_triggers"):      # the fixed budget of the target (see budget_for); the same number for every tool and every re-run
+        budget = max(int(ref["budget_triggers"]), int(run_cfg.get("min_budget_triggers") or 0))
+    else:
+        budget = max(math.ceil((a.factor or 1.5) * n_ref), n_ref + 100, int(run_cfg.get("min_budget_triggers") or 0))     # --factor given: at least 100 triggers beyond the reference EMFILE point
     t0 = time.time()
     res, b, tm, name = cycle(t, a.tag or "patched", "patched", a.patched_dir, budget, ref.get("sessions"))
     if b is None or b.get("status") != "swapped":
@@ -912,7 +921,7 @@ def main():
     p.add_argument("target")
     p.add_argument("--patched-dir")
     p.add_argument("--patch", help="unified diff against the source root (e.g. out/patches/arodnap.patch of `sc.py arodnap`); applied to a copy of src/<t> with `patch`")
-    p.add_argument("--factor", type=float, default=1.5, help="trigger budget = max(factor x triggers to EMFILE of the reference, reference + 100); default factor 1.5")
+    p.add_argument("--factor", type=float, default=None, help="override the fixed budget of the target (reference.json budget_triggers) by max(factor x triggers to EMFILE of the original run, original + 100)")
     p.add_argument("--max-triggers", type=int)
     p.add_argument("--tag")
     p.add_argument("--force", action="store_true")

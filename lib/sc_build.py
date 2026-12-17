@@ -13,10 +13,16 @@ How it works (no Maven, no Ant, no dependency download):
   2. every produced class replaces the same entry in every jar of the run tree that has it (all other entries are copied unchanged in their order);
      nested classes of the compiled source files that the new build no longer produces are removed; classes with no old entry go into the jar of the first old class.
   3. signature files of a changed jar are dropped.
+  Distributions that are not a directory of jars (recipe.json, added for these):
+    - dist.dir is a single .war / .jar file (run with `java -jar`): the archive is unpacked to a temporary tree, the swap is done in that tree (nested jars in WEB-INF/lib or BOOT-INF/lib,
+      loose classes in WEB-INF/classes or BOOT-INF/classes) and the archive is written again with the same entry order and the same compression of every entry (Spring Boot nested jars stay STORED).
+    - "swap_dirs": [relative dirs under /work] (an exploded war that the server runs, for example <tomcat>/webapps/<app>): those directories are used instead of dist.dir.
+    - loose classes under .../WEB-INF/classes and .../BOOT-INF/classes of the tree are handled like a jar (compile classpath, replacement, new classes).
 The result is written to /logs/build/<variant>.json (files, release, jars changed, classes replaced, compile time).
 Exit codes: 0 swapped, 2 compile error (patch rejected by the compiler), 3 nothing to compile / setup error.
 """
 import argparse
+import atexit
 import glob
 import json
 import os
@@ -128,6 +134,81 @@ def rewrite_jar(jar, replace, remove):
     return sig
 
 
+def readable_zip(path):
+    try:
+        with zipfile.ZipFile(path) as z:
+            z.namelist()
+        return True
+    except (zipfile.BadZipFile, OSError):
+        return False
+
+
+def loose_class_dirs(root):
+    """Directories of loose .class files inside an exploded war / Spring Boot tree."""
+    out = []
+    for dirpath, dirnames, _ in os.walk(root):
+        if dirpath.endswith("/WEB-INF/classes") or dirpath.endswith("/BOOT-INF/classes"):
+            out.append(dirpath)
+            dirnames[:] = []
+    return sorted(out)
+
+
+def pack_loose(cdir, jar_path):
+    """Pseudo jar with the .class files of a loose classes directory (used for the classpath and the class index)."""
+    with zipfile.ZipFile(jar_path, "w", zipfile.ZIP_STORED) as z:
+        for dirpath, _, names in os.walk(cdir):
+            for n in names:
+                if n.endswith(".class"):
+                    p = f"{dirpath}/{n}"
+                    z.write(p, os.path.relpath(p, cdir))
+
+
+def apply_loose(cdir, replace, remove):
+    for n in remove:
+        try:
+            os.remove(f"{cdir}/{n}")
+        except FileNotFoundError:
+            pass
+    for n, data in replace.items():
+        p = f"{cdir}/{n}"
+        os.makedirs(os.path.dirname(p), exist_ok=True)
+        with open(p, "wb") as f:
+            f.write(data)
+
+
+def repack_archive(archive, stage):
+    """Writes `archive` (.war/.jar) again from the unpacked tree `stage`: original entry order, original compression and attributes of every entry; removed files are dropped, new files appended."""
+    fd, tmp = tempfile.mkstemp(suffix=os.path.splitext(archive)[1], dir=os.path.dirname(archive))
+    os.close(fd)
+    seen = set()
+    with zipfile.ZipFile(archive) as zin, zipfile.ZipFile(tmp, "w", zipfile.ZIP_DEFLATED) as zout:
+        for info in zin.infolist():
+            n = info.filename
+            if n.endswith("/"):
+                zout.writestr(info, b"")
+                continue
+            if re.match(r"META-INF/[^/]+\.(SF|RSA|DSA|EC)$", n):
+                seen.add(n)          # a signed war (Jenkins) fails with `SHA-256 digest error` once an entry changed: signature files are dropped like for a changed jar
+                continue
+            p = f"{stage}/{n}"
+            if not os.path.isfile(p):
+                continue
+            seen.add(n)
+            zi = zipfile.ZipInfo(n, date_time=info.date_time)
+            zi.compress_type = info.compress_type
+            zi.external_attr = info.external_attr
+            zout.writestr(zi, read(p))
+        for dirpath, _, names in os.walk(stage):
+            for fn in names:
+                p = f"{dirpath}/{fn}"
+                rel = os.path.relpath(p, stage)
+                if rel not in seen:
+                    zout.write(p, rel)
+    mode = os.stat(archive).st_mode
+    os.replace(tmp, archive)
+    os.chmod(archive, mode)
+
+
 def main():
     ap = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
     ap.add_argument("--variant", required=True, choices=["rebuilt", "patched"])
@@ -139,7 +220,22 @@ def main():
     info = json.load(open("/src/.sc_src.json"))
     src_root = info["root"]
     dist_root = f"/work/{rec['dist']['dir']}"
-    if not os.path.isdir(dist_root):
+    archive = stage = None
+    if rec.get("swap_dirs"):
+        roots = [f"/work/{d}" for d in rec["swap_dirs"]]
+        for r_ in roots:
+            if not os.path.isdir(r_):
+                die(3, f"{r_} missing: run `sc.py reset` first (swap_dirs of recipe.json)")
+    elif os.path.isdir(dist_root):
+        roots = [dist_root]
+    elif os.path.isfile(dist_root) and dist_root.endswith((".war", ".jar")):
+        archive = dist_root
+        stage = tempfile.mkdtemp(prefix="sc_arch_", dir="/tmp")
+        atexit.register(shutil.rmtree, stage, True)
+        with zipfile.ZipFile(archive) as z_:
+            z_.extractall(stage)
+        roots = [stage]
+    else:
         die(3, f"{dist_root} missing: run `sc.py reset` first")
     if a.variant == "patched" and not (a.patched_dir and os.path.isdir(a.patched_dir)):
         die(3, "--patched-dir DIR is required for the patched variant")
@@ -149,7 +245,20 @@ def main():
     for p, rel in files:
         if not os.path.exists(p):
             die(3, f"source file missing: {p}")
-    jars = all_jars(dist_root)
+    jars = []
+    for r_ in roots:
+        jars += all_jars(r_)
+    pseudo = {}
+    pdir = tempfile.mkdtemp(prefix="sc_loose_", dir="/tmp")
+    atexit.register(shutil.rmtree, pdir, True)
+    for r_ in roots:
+        for k, cdir in enumerate(loose_class_dirs(r_)):
+            pj = f"{pdir}/loose{len(pseudo)}.jar"
+            pack_loose(cdir, pj)
+            pseudo[pj] = cdir
+            jars.append(pj)
+    skipped_bad = [j for j in jars if j not in pseudo and not readable_zip(j)]   # placeholder / truncated jars of a shipped tree (javac would stop with `zip END header not found`)
+    jars = sorted(j for j in jars if j not in skipped_bad)
     idx = index_jars(jars)
     # release: class-file version of the original class of the first file
     pkg, cls = package_and_class(files[0][0])
@@ -176,7 +285,7 @@ def main():
         r = subprocess.run(cmd, capture_output=True, text=True)
     compile_s = time.time() - t0
     os.makedirs("/logs/build", exist_ok=True)
-    res = {"variant": a.variant, "extra_libs_skipped_unreadable": skipped_libs, "extra_libs": len(all_jars(a.extra_libs_dir)) if a.extra_libs_dir and os.path.isdir(a.extra_libs_dir) else 0, "files": [rel for _, rel in files], "release": release, "original_class_major": major, "compile_s": round(compile_s, 2),
+    res = {"variant": a.variant, "extra_libs_skipped_unreadable": skipped_libs, "dist_jars_skipped_unreadable": [os.path.relpath(j, "/work") if j.startswith("/work/") else j for j in skipped_bad], "extra_libs": len(all_jars(a.extra_libs_dir)) if a.extra_libs_dir and os.path.isdir(a.extra_libs_dir) else 0, "files": [rel for _, rel in files], "release": release, "original_class_major": major, "compile_s": round(compile_s, 2),
            "javac_exit": r.returncode, "javac_output_tail": (r.stdout + r.stderr)[-3000:]}
     if r.returncode != 0:
         res["status"] = "compile_error"
@@ -213,8 +322,15 @@ def main():
         die(3, "no jar of the run tree contains the compiled classes: wrong source tree or wrong target?")
     changed, sigs = [], 0
     for j, d in sorted(per_jar.items()):
-        sigs += rewrite_jar(j, d["replace"], d["remove"])
-        changed.append({"jar": os.path.relpath(j, "/work"), "replaced": len(d["replace"]), "removed": len(d["remove"])})
+        if j in pseudo:
+            apply_loose(pseudo[j], d["replace"], d["remove"])
+            name = os.path.relpath(pseudo[j], stage if stage else "/work") + "/ (loose classes)"
+        else:
+            sigs += rewrite_jar(j, d["replace"], d["remove"])
+            name = os.path.relpath(j, stage if stage else "/work")
+        changed.append({"jar": (os.path.basename(archive) + "!/" + name) if archive else name, "replaced": len(d["replace"]), "removed": len(d["remove"])})
+    if archive:
+        repack_archive(archive, stage)
     shutil.rmtree(out, ignore_errors=True)
     res.update({"status": "swapped", "classes_produced": len(produced), "new_classes": len(new_only), "jars_changed": changed, "signature_files_dropped": sigs,
                 "total_s": round(time.time() - t_all, 2)})
