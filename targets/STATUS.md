@@ -51,3 +51,7 @@ Suggested order: start with targets whose baseline is short (6, 12, 14, 74, 8, 1
 | 82_HBase_6 | 8 | PASS; EMFILE at 307 / 313 | 500 | 2026-12-07 |  |
 | 83_HBase_7 | 20 | not run | - | - | About 95 % of the triggers fail (Exit1), also in MELT_bench; MELT_bench needed about 179000 triggers. |
 | 86_Ozone | 20 | not run | - | - |  |
+
+## Arodnap results of the first six targets
+They exist only on the maintainer's disk (`results/`, not in git): several Arodnap builds and settings were tried while the setup was made, so they are not a reference result. Run `python3 sc.py arodnap T --ext` yourself and record what you get.
+Seen on the maintainer's disk: most runs ended in `FAIL_TOOL` (whole-program inference or compilation of the captured sources inside Arodnap), a few ran out of memory at the default heap (the harness now fixes `-Xmx64g`), and 72_IoTDB_2 produced a patch that did not stop EMFILE.
