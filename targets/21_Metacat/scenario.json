@@ -1,0 +1,13 @@
+{
+  "name": "21_Metacat",
+  "issue_id": "NCEAS/metacat#1458 (Metacat 2.13.0 MNResourceHandler.getObject never closes the stream returned by MNodeService.get)",
+  "port": 8080,
+  "health": {"kind": "http", "url": "http://127.0.0.1:8080/metacat/d1/mn/v2/monitor/ping", "ok_codes": [200]},
+  "boot_script": "boot.sh",
+  "process_match": ["org.apache.catalina.startup.Bootstrap"],
+  "triggers_file": "triggers.json",
+  "boot_timeout": 900,
+  "check_wait": 60,
+  "prepare": "bash /scenario/prepare.sh",
+  "prepare_timeout": 600
+}

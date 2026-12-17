@@ -1,0 +1,5 @@
+{"_comment": "21_Metacat (NCEAS/metacat#1458): one trigger = DataONE MN getObject for the uploaded 27019 byte data object test.1.1 (GET /metacat/d1/mn/v2/object/test.1.1 with an admin session cookie from the legacy login; one login per trigger): MNResourceHandler.getObject never closes the stream, so /var/metacat/data/test.1.1 stays open (survey 1 fd per request).",
+ "triggers": [
+  {"id": "leak_get_object", "group": "leak", "adapter": "exec", "timeout_s": 60, "events_per_trigger": 1,
+   "spec": {"ok_exit": [0], "cmd": ["bash", "-c", "C=$(mktemp); curl -sf -m 30 -c $C --data-urlencode action=login --data-urlencode qformat=xml --data-urlencode 'username=uid=admin,o=melt,dc=ecoinformatics,dc=org' --data-urlencode password=admin123 http://127.0.0.1:8080/metacat/metacat | grep -q 'Authentication successful' || { rm -f $C; echo login failed >&2; exit 1; }; curl -sf -m 30 -b $C -o /dev/null http://127.0.0.1:8080/metacat/d1/mn/v2/object/test.1.1; rc=$?; rm -f $C; exit $rc"]}}
+]}

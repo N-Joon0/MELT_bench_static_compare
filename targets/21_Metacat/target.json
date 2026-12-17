@@ -1,0 +1,10 @@
+{
+  "num": 21,
+  "name": "21_Metacat",
+  "lead_id": "R04-36",
+  "project": "NCEAS Metacat (DataONE member node, Tomcat webapp)",
+  "batch": 2,
+  "jdk": "11",
+  "resource_class_final": "file",
+  "gc_reclaim": "가능"
+}

@@ -1,0 +1,32 @@
+{
+  "num": 21,
+  "name": "21_Metacat",
+  "issue": "NCEAS/metacat#1458",
+  "jdk": "11",
+  "resource_class": "file",
+  "melt_bench_commit": "177ab15",
+  "dist": {
+    "url": "https://knb.ecoinformatics.org/software/dist/metacat-bin-2.13.0.tar.gz",
+    "dir": "metacat.war",
+    "alg": "sha512",
+    "sha": "5fdda8e30f19bf759fdd943d67a3e9b8a91944aa5336346c1f9ffec646e2daa00169664d666a1439f6fee0194e4692d8dafb6a8b755ee3481e3f151112312db2"
+  },
+  "source": {
+    "url": "https://knb.ecoinformatics.org/software/dist/metacat-src-2.13.0.tar.gz"
+  },
+  "leak_files": [
+    "metacat-2.13.0/src/edu/ucsb/nceas/metacat/MetacatHandler.java",
+    "metacat-2.13.0/src/edu/ucsb/nceas/metacat/restservice/v2/MNResourceHandler.java"
+  ],
+  "leak_fd_kind": "file",
+  "run": {
+    "sessions": 20,
+    "max_triggers": 3000,
+    "fd_limit": 1024,
+    "measure_cmdline_contains": null
+  },
+  "upstream_source_page": "https://github.com/NCEAS/metacat/tree/2.13.0",
+  "swap_dirs": [
+    "apache-tomcat-9.0.39/webapps/metacat"
+  ]
+}
