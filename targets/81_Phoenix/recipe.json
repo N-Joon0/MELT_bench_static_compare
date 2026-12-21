@@ -11,6 +11,10 @@
     "alg": "sha512",
     "sha": "218f036062869c71d5d9e9ddbf9dd9c7f02ecc29266a033feca3c231a7119def4126802c4a7f3a3cb5361ecb74f39fc6ca846d046a732ed28d3fa130eee5e7ab"
   },
+  "swap_dirs": [
+    "apache-phoenix-4.14.1-HBase-1.4-bin",
+    "hbase-1.4.8/lib"
+  ],
   "source": {
     "url": "https://archive.apache.org/dist/phoenix/apache-phoenix-4.14.1-HBase-1.4/src/apache-phoenix-4.14.1-HBase-1.4-src.tar.gz",
     "checksum_alg": "sha512",
@@ -21,8 +25,8 @@
   ],
   "leak_fd_kind": "file",
   "run": {
-    "sessions": 20,
-    "max_triggers": 3000,
+    "sessions": 1,
+    "max_triggers": 600,
     "fd_limit": 1024,
     "measure_cmdline_contains": null
   },
