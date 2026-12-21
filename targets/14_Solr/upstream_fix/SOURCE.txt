@@ -1,0 +1,5 @@
+Upstream fix of SOLR-2912: apache/lucene-solr commit 336817fb23284acf131a02d964eb78a340ee90de "SOLR-2912 -- Fixed File descriptor leak in ShowFileRequestHandler" (svn branches/branch_3x r1205775, 2011-11-24; https://github.com/apache/lucene-solr/commit/336817fb23284acf131a02d964eb78a340ee90de.patch, downloaded 2026-12-21). This is the branch_3x commit; the same getFileContents(String) code is in the 3.6.0 release.
+
+fix.patch = the ShowFileRequestHandler.java hunk of that commit only, exact upstream diff (solr/CHANGES.txt hunk dropped). It declares `InputStream input = null` before the try in getFileContents(String path), assigns it inside the try, and adds `finally { IOUtils.closeQuietly(input); }` (commons-io IOUtils, already imported in 3.5.0). Applies to 3.5.0 without offset or fuzz.
+
+Not used: the trunk commit 44fc56dc9209a0003f06a9a9f32553c50c1fd812 (svn trunk r1205774) has the same change but for the trunk signature getFileContents(SolrCore core, String path), which does not exist in 3.5.0.
