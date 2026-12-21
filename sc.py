@@ -440,8 +440,9 @@ def at(res):
 
 def budget_for(n_orig, n_reb):
     """Fixed trigger budget of a target, stored in reference.json: 1.5 x the larger EMFILE point of the two reference runs, rounded UP to 100. evaluate sends this number for every tool."""
-    base = max(x for x in (n_orig, n_reb) if x)
-    return int(math.ceil(1.5 * base / 100.0) * 100)
+    # 0 completed triggers at EMFILE is a valid EMFILE point (it used to be dropped like None, which crashed max() on 64_BookKeeper, 2026-12-21); the budget is at least 100.
+    base = max(x for x in (n_orig, n_reb) if x is not None)
+    return max(100, int(math.ceil(1.5 * base / 100.0) * 100))
 
 
 def cmd_baseline(a):
@@ -464,6 +465,8 @@ def cmd_baseline(a):
     os.makedirs(os.path.dirname(ref_path), exist_ok=True)
     json.dump(ref, open(ref_path, "w"), indent=1)
     log(f"{t}: control {verdict}: original EMFILE at {n_orig}, rebuilt at {n_reb}")
+    if 0 in (n_orig, n_reb):
+        log(f"{t}: WARNING: EMFILE before the first completed trigger: the fds may not come from the leak (64_BookKeeper case); check the scenario before using it")
     sys.exit(0 if ok else 1)
 
 
