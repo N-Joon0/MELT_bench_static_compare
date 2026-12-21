@@ -1,0 +1,54 @@
+diff --git a/geode-core/src/main/java/org/apache/geode/management/internal/configuration/utils/ZipUtils.java b/geode-core/src/main/java/org/apache/geode/management/internal/configuration/utils/ZipUtils.java
+index dea96f05c97b..7bf8ba0e8b15 100644
+--- a/geode-core/src/main/java/org/apache/geode/management/internal/configuration/utils/ZipUtils.java
++++ b/geode-core/src/main/java/org/apache/geode/management/internal/configuration/utils/ZipUtils.java
+@@ -24,6 +24,7 @@
+ import java.nio.file.Path;
+ import java.nio.file.Paths;
+ import java.util.Enumeration;
++import java.util.stream.Stream;
+ import java.util.zip.ZipEntry;
+ import java.util.zip.ZipFile;
+ import java.util.zip.ZipOutputStream;
+@@ -43,8 +44,9 @@ public static void zipDirectory(Path sourceDirectory, Path targetFile) throws IO
+       parentDir.toFile().mkdirs();
+     }
+ 
+-    try (ZipOutputStream zs = new ZipOutputStream(Files.newOutputStream(targetFile))) {
+-      Files.walk(sourceDirectory).filter(path -> !Files.isDirectory(path)).forEach(path -> {
++    try (ZipOutputStream zs = new ZipOutputStream(Files.newOutputStream(targetFile));
++        Stream<Path> stream = Files.walk(sourceDirectory)) {
++      stream.filter(path -> !Files.isDirectory(path)).forEach(path -> {
+         ZipEntry zipEntry = new ZipEntry(sourceDirectory.relativize(path).toString());
+         try {
+           zs.putNextEntry(zipEntry);
+diff --git a/geode-gfsh/src/main/java/org/apache/geode/management/internal/cli/util/LogExporter.java b/geode-gfsh/src/main/java/org/apache/geode/management/internal/cli/util/LogExporter.java
+index 149318b7edf4..afa4a1569c04 100644
+--- a/geode-gfsh/src/main/java/org/apache/geode/management/internal/cli/util/LogExporter.java
++++ b/geode-gfsh/src/main/java/org/apache/geode/management/internal/cli/util/LogExporter.java
+@@ -29,6 +29,7 @@
+ import java.util.Collections;
+ import java.util.List;
+ import java.util.function.Predicate;
++import java.util.stream.Stream;
+ 
+ import org.apache.commons.io.FileUtils;
+ import org.apache.logging.log4j.Logger;
+@@ -183,10 +184,12 @@ private List<Path> findFiles(Path workingDir, Predicate<Path> fileSelector) thro
+     if (!workingDir.toFile().isDirectory()) {
+       return Collections.emptyList();
+     }
+-    return Files.list(workingDir)
+-        .filter(Files::isRegularFile)
+-        .filter(fileSelector)
+-        .filter(this.logFilter::acceptsFile)
+-        .collect(toList());
++    try (Stream<Path> stream = Files.list(workingDir)) {
++      return stream
++          .filter(Files::isRegularFile)
++          .filter(fileSelector)
++          .filter(this.logFilter::acceptsFile)
++          .collect(toList());
++    }
+   }
+ }
