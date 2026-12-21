@@ -1,0 +1,7 @@
+Upstream fix of AMQ-2430: apache/activemq commit a05c24980081fa3efc979c5d3add4d959c2bd2d7 "fix for: https://issues.apache.org/jira/browse/AMQ-2430" (svn trunk r1156392, 2011-08-10, released in 5.6.0; https://github.com/apache/activemq/commit/a05c24980081fa3efc979c5d3add4d959c2bd2d7.patch, downloaded 2026-12-21).
+
+fix.patch is a BACKPORT, not the upstream diff. The upstream RestFilter.java hunk does not apply to 5.3.2 because the surrounding code changed in between: upstream copies with IOHelper.copyInputStream and logs with LOG.warn("Exception occured", e), while 5.3.2 copies with org.mortbay.util.IO.copy and logs with Log.warn(Log.EXCEPTION, e). The backport makes the same change as upstream in RestFilter.doPut: the out.close() call is removed from the catch block and moved into a new finally block, so the FileOutputStream is closed after every PUT, not only when the copy throws. Nothing else changes.
+
+Dropped: the first upstream hunk (whitespace only, a trailing space removed in the class javadoc).
+
+Note: from 5.4.0 on, doPut uses IOHelper.copyInputStream, which itself closes both streams, so the leak was already gone there before this formal fix. The JIRA attachment of AMQ-2430 instead adds out.close() after the copy; the committed try/finally form was used here.

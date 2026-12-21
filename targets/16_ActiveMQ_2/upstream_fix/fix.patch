@@ -1,0 +1,13 @@
+--- a/activemq-fileserver/src/main/java/org/apache/activemq/util/RestFilter.java
++++ b/activemq-fileserver/src/main/java/org/apache/activemq/util/RestFilter.java
+@@ -178,8 +178,9 @@
+             IO.copy(request.getInputStream(), out);
+         } catch (IOException e) {
+             Log.warn(Log.EXCEPTION, e); // is this obsolete?
+-            out.close();
+             throw e;
++        } finally {
++            out.close();
+         }
+ 
+         response.setStatus(HttpURLConnection.HTTP_NO_CONTENT); // we return no
