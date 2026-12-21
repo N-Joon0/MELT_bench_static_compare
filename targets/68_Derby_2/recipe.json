@@ -18,6 +18,10 @@
     "db-derby-10.4.2.0-src/java/engine/org/apache/derby/impl/jdbc/LOBStreamControl.java"
   ],
   "leak_fd_kind": "file",
+  "evaluate_sourcepath": [
+    "db-derby-10.4.2.0-src/java/engine",
+    "db-derby-10.4.2.0-src/java/shared"
+  ],
   "run": {
     "sessions": 20,
     "max_triggers": 3000,

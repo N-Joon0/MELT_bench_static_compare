@@ -18,6 +18,7 @@ How it works (no Maven, no Ant, no dependency download):
       loose classes in WEB-INF/classes or BOOT-INF/classes) and the archive is written again with the same entry order and the same compression of every entry (Spring Boot nested jars stay STORED).
     - "swap_dirs": [relative dirs under /work] (an exploded war that the server runs, for example <tomcat>/webapps/<app>): those directories are used instead of dist.dir.
     - loose classes under .../WEB-INF/classes and .../BOOT-INF/classes of the tree are handled like a jar (compile classpath, replacement, new classes).
+  "evaluate_sourcepath": [dirs relative to the source root]: passed to javac as -sourcepath (with -implicit:none) for types the shipped jars lack (constants-only interfaces).
 The result is written to /logs/build/<variant>.json (files, release, jars changed, classes replaced, compile time).
 Exit codes: 0 swapped, 2 compile error (patch rejected by the compiler), 3 nothing to compile / setup error.
 """
@@ -271,6 +272,11 @@ def main():
     out = tempfile.mkdtemp(prefix="sc_build_", dir="/tmp")
     javac = f"{os.environ.get('JDK_HOME', '/usr/lib/jvm/java-11-openjdk-amd64')}/bin/javac"
     cmd = [javac, "-nowarn", "-proc:none", "-encoding", "UTF-8", "--release", str(release), "-cp", ":".join(jars + (all_jars(a.extra_libs_dir) if a.extra_libs_dir and os.path.isdir(a.extra_libs_dir) else [])), "-d", out] + [p for p, _ in files]
+    sp = rec.get("evaluate_sourcepath") or []
+    if sp:
+        # compile-time types that exist only as source (Derby's constants-only interfaces such as SQLState are inlined by its build and left out of the shipped jars):
+        # javac reads them from these source directories; -implicit:none keeps their classes out of the output, so only the compiled files are swapped
+        cmd[1:1] = ["-sourcepath", ":".join(f"{src_root}/{d}" for d in sp), "-implicit:none"]
     t0 = time.time()
     r = subprocess.run(cmd, capture_output=True, text=True)
     skipped_libs = []

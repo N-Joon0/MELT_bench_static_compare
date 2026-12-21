@@ -39,7 +39,7 @@ Suggested order: start with targets whose baseline is short (6, 12, 14, 74, 8, 1
 | 63_Derby | 20 | not run | - | - | leak_files path adjusted to the source root (db-derby-10.8.1.2-src/); compile-and-swap not tried yet. |
 | 64_BookKeeper | 20 | not run | - | - |  |
 | 65_ServiceMix | 20 | not run | - | - | leak_files path adjusted to the source root (src/); compile-and-swap not tried yet. |
-| 68_Derby_2 | 20 | FAIL; EMFILE at 998 / None | - | 2026-12-21 | Added 2026-12-21 in place of 10_Zeppelin. Leak trigger: one client session calls Clob.setString 20 times (MELT_bench baseline s20: EMFILE at 177 to 199 triggers started). The rebuilt control does not compile: LOBStreamControl uses org.apache.derby.iapi.reference.SQLState, a constants-only interface that the shipped derby.jar does not contain (Derby inlines the constants); the evaluate compile needs the Derby source tree on the source path (63 and 69 likely have the same problem). |
+| 68_Derby_2 | 20 | PASS; EMFILE at 154 / 166 | 300 | 2026-12-21 | Added 2026-12-21 in place of 10_Zeppelin. Leak trigger: one client session calls Clob.setString 20 times (MELT_bench baseline s20: EMFILE at 177 to 199 triggers started). The Cleaner closes leaked fds at GC, so the EMFILE count varies a lot (a first original run reached EMFILE only at 998). The compile needs recipe `evaluate_sourcepath` (Derby source dirs): LOBStreamControl uses the constants-only interface SQLState, which the shipped derby.jar does not contain. |
 | 69_Derby_3 | 20 | not run | - | - |  |
 | 70_Geode_2 | 20 | not run | - | - | About 70 % of the 60 test triggers fail (Exit1); the same happens in MELT_bench. |
 | 72_IoTDB_2 | 8 | PASS; EMFILE at 884 / 888 | 1400 | 2026-12-07 |  |
