@@ -4,7 +4,7 @@
 # message waits in a queue; nobody consumes. A fresh broker instance is created from the distribution of the leg at every boot (data, journal and large-message files of an earlier boot would change the fd count).
 # The clients of the trigger (`artemis producer`, exec adapter) run from a second instance of the PRISTINE distribution (/work/run/client), created here too (melt.json "mirror" puts the pristine tree into both containers).
 # Modes: baseline = stock distribution; aj = BASE leg (server jars woven with the call-site timing aspect); rm = MELT leg (woven, statically instrumented by rm-all.jar, plus the RM javaagent).
-# Legs are built by scripts/rq/build_melt.py. -Xms/-Xmx are removed from the profile (no fixed heap). ActiveProcessorCount=4: sized-by-CPU pools would exhaust nofile 1024 at start on the 512-CPU host.
+# Legs are built by scripts/rq/build_melt.py. The broker keeps the shipped -Xms/-Xmx of etc/artemis.profile (changed 2026-12-21 as in MELT_bench; the old reference runs had them removed). ActiveProcessorCount=4: sized-by-CPU pools would exhaust nofile 1024 at start on the 512-CPU host.
 set -u
 MODE="${1:?baseline|aj|rm}"
 FD_LIMIT="${2:?fd_limit}"
@@ -51,7 +51,7 @@ BOOT_LOG="$LOG_DIR/boot_${MODE}_${TS}.log"
 # create the instance with the distribution CLI of the leg (the CLI jars are not woven); the profile then points ARTEMIS_HOME at this leg
 "/work/$DIST/bin/artemis" create "$B" --user admin --password admin --allow-anonymous --host 0.0.0.0 --no-web --no-autotune --silent >> "$BOOT_LOG" 2>&1 \
   || { echo "BOOT_FAILED: artemis create" >&2; tail -5 "$BOOT_LOG" >&2; exit 1; }
-sed -i 's/ -Xms[0-9A-Za-z]*//; s/ -Xmx[0-9A-Za-z]*//' "$B/etc/artemis.profile"
+# shipped broker heap (-Xms512M -Xmx2G of etc/artemis.profile) is kept (MELT_bench 7d37b1f, user decision 2026-12-10, option A)
 if [ ${#MELT_FLAGS[@]} -gt 0 ]; then
   printf 'JAVA_ARGS="$JAVA_ARGS %s"\n' "${MELT_FLAGS[*]}" >> "$B/etc/artemis.profile"
 fi

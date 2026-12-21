@@ -41,7 +41,7 @@ sleep 1
 H="/work/$DIST"
 rm -rf "$H/data" "$H/logs" /work/tmp
 mkdir -p "$H/logs" /work/tmp "$LOG_DIR"
-export JAVA_TOOL_OPTIONS="-XX:ActiveProcessorCount=4 -Djava.io.tmpdir=/work/tmp"
+export JAVA_TOOL_OPTIONS="-Djava.io.tmpdir=/work/tmp"   # no ActiveProcessorCount (MELT_bench 74ee85f: only where a boot test without it fails; 72 boots without it)
 export IOTDB_JMX_OPTS="${OPTS[*]}"
 TS="$(date +%s)"
 BOOT_LOG="$LOG_DIR/boot_${MODE}_${TS}.log"

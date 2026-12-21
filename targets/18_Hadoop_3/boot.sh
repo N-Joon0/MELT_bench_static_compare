@@ -12,7 +12,7 @@ STATE_DIR=/work/run
 LOG_DIR=/logs
 JAVA_HOME="${JDK_HOME:-/usr/lib/jvm/java-11-openjdk-amd64}"
 DIST=hadoop-0.15.3
-OPTS=(-XX:ActiveProcessorCount=4)
+OPTS=()   # no ActiveProcessorCount (MELT_bench 74ee85f: only where a boot test without it fails; 18 boots without it)
 case "$MODE" in
   baseline) ;;
   aj|rm)
