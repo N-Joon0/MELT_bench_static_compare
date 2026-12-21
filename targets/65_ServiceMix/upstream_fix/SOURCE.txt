@@ -1,0 +1,5 @@
+Upstream fix of SM-2153: apache/servicemix3 commit 59f9d44b6b1bc0d253b04e07f7081b7cc40c66dd "[SM-2153]PropertiesLoginModule always leave file handler open" (svn smx3 trunk r1338031, https://github.com/apache/servicemix3/commit/59f9d44b6b.patch, downloaded 2026-12-21).
+
+fix.patch = the upstream diff, EXACT. Both files of the commit are kept: PropertiesLoginModule.java (the leak of this target) and CertificatesLoginModule.java (same leak, same fix in the sibling login module). In login(), each properties file is opened into a local InputStream fis and closed in a finally block. Both are non-test Java files of the leak fix, both classes are in lib/servicemix-core-3.4.0.jar of the distribution, and no new class or signature change is introduced.
+
+Only change against the upstream file: the path prefix. The SC source root of this target is apache-servicemix-3.4.0/ and the module lives under src/ there, so core/servicemix-core/... became src/core/servicemix-core/... in the diff --git, --- and +++ lines. Both hunks apply to the 3.4.0 source without offset or fuzz.

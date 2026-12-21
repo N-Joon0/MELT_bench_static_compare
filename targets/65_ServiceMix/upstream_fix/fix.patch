@@ -1,0 +1,104 @@
+diff --git a/src/core/servicemix-core/src/main/java/org/apache/servicemix/jbi/security/login/CertificatesLoginModule.java b/src/core/servicemix-core/src/main/java/org/apache/servicemix/jbi/security/login/CertificatesLoginModule.java
+index 8227a7e27..091a7d1dd 100644
+--- a/src/core/servicemix-core/src/main/java/org/apache/servicemix/jbi/security/login/CertificatesLoginModule.java
++++ b/src/core/servicemix-core/src/main/java/org/apache/servicemix/jbi/security/login/CertificatesLoginModule.java
+@@ -18,6 +18,7 @@
+ 
+ import java.io.File;
+ import java.io.IOException;
++import java.io.InputStream;
+ import java.security.Principal;
+ import java.security.cert.X509Certificate;
+ import java.util.Enumeration;
+@@ -84,16 +85,37 @@ public void initialize(Subject sub, CallbackHandler handler, Map sharedState, Ma
+ 
+     public boolean login() throws LoginException {
+         File f = new File(baseDir, usersFile);
++        InputStream fis = null;
+         try {
+-            users.load(new java.io.FileInputStream(f));
++            fis = new java.io.FileInputStream(f);
++            users.load(fis);
+         } catch (IOException ioe) {
+             throw new LoginException("Unable to load user properties file " + f);
++        } finally {
++            if (fis != null) {
++                try {
++                    fis.close();
++                    fis = null;
++                } catch (IOException e) {
++                    throw new LoginException("Unable to close user properties file " + f);
++                }
++            }
+         }
+         f = new File(baseDir, groupsFile);
+         try {
+-            groups.load(new java.io.FileInputStream(f));
++            fis = new java.io.FileInputStream(f);
++            groups.load(fis);
+         } catch (IOException ioe) {
+             throw new LoginException("Unable to load group properties file " + f);
++        } finally {
++            if (fis != null) {
++                try {
++                    fis.close();
++                    fis = null;
++                } catch (IOException e) {
++                    throw new LoginException("Unable to close group properties file " + f);
++                }
++            }
+         }
+ 
+         Callback[] callbacks = new Callback[1];
+diff --git a/src/core/servicemix-core/src/main/java/org/apache/servicemix/jbi/security/login/PropertiesLoginModule.java b/src/core/servicemix-core/src/main/java/org/apache/servicemix/jbi/security/login/PropertiesLoginModule.java
+index d5a4c68d1..18d4dcec7 100644
+--- a/src/core/servicemix-core/src/main/java/org/apache/servicemix/jbi/security/login/PropertiesLoginModule.java
++++ b/src/core/servicemix-core/src/main/java/org/apache/servicemix/jbi/security/login/PropertiesLoginModule.java
+@@ -18,6 +18,7 @@
+ 
+ import java.io.File;
+ import java.io.IOException;
++import java.io.InputStream;
+ import java.util.Enumeration;
+ import java.util.HashSet;
+ import java.util.Map;
+@@ -82,16 +83,37 @@ public void initialize(Subject sub, CallbackHandler handler, Map sharedState, Ma
+ 
+     public boolean login() throws LoginException {
+         File f = new File(baseDir, usersFile);
++        InputStream fis = null;
+         try {
+-            users.load(new java.io.FileInputStream(f));
++            fis = new java.io.FileInputStream(f);
++            users.load(fis);
+         } catch (IOException ioe) {
+             throw new LoginException("Unable to load user properties file " + f);
++        } finally {
++            if (fis != null) {
++                try {
++                    fis.close();
++                    fis = null;
++                } catch (IOException e) {
++                    throw new LoginException("Unable to close user properties file " + f);
++                }
++            }
+         }
+         f = new File(baseDir, groupsFile);
+         try {
+-            groups.load(new java.io.FileInputStream(f));
++            fis = new java.io.FileInputStream(f);
++            groups.load(fis);
+         } catch (IOException ioe) {
+             throw new LoginException("Unable to load group properties file " + f);
++        } finally {
++            if (fis != null) {
++                try {
++                    fis.close();
++                    fis = null;
++                } catch (IOException e) {
++                    throw new LoginException("Unable to close group properties file " + f);
++                }
++            }
+         }
+ 
+         Callback[] callbacks = new Callback[2];
