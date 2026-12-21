@@ -1,0 +1,4 @@
+Upstream fix of NCEAS/metacat#1458: NCEAS/metacat commit e9f64ad "Close the the input stream in the getObject method" (https://github.com/NCEAS/metacat/commit/e9f64ad.patch, downloaded 2026-12-21; an ancestor of tag 2.14.0).
+fix.patch = the exact upstream diff (both hunks kept: the getObject try/finally close in restservice/v2/MNResourceHandler.java, the exercised path, and the same change in restservice/v2/CNResourceHandler.java; nothing dropped, the commit has no test or changelog hunks; only the mail header was stripped).
+The only edit is the path prefix: upstream paths src/... became metacat-2.13.0/src/... because the source root of this target holds the metacat-2.13.0 directory. Applies cleanly to 2.13.0.
+The commit does not touch the v1 handlers (restservice/v1), which keep the same pattern in 2.13.0.

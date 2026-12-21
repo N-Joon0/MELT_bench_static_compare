@@ -1,0 +1,63 @@
+diff --git a/metacat-2.13.0/src/edu/ucsb/nceas/metacat/restservice/v2/CNResourceHandler.java b/metacat-2.13.0/src/edu/ucsb/nceas/metacat/restservice/v2/CNResourceHandler.java
+index ad3fb3c69..853e16d11 100644
+--- a/metacat-2.13.0/src/edu/ucsb/nceas/metacat/restservice/v2/CNResourceHandler.java
++++ b/metacat-2.13.0/src/edu/ucsb/nceas/metacat/restservice/v2/CNResourceHandler.java
+@@ -618,11 +618,22 @@ protected void getObject(String guid) throws InvalidToken, ServiceFailure,
+         response.setContentType(mimeType);
+         response.setHeader("Content-Disposition", "inline; filename=" + filename);
+ 
+-        InputStream data = CNodeService.getInstance(request).get(session, id);
+-
+-        OutputStream out = response.getOutputStream();
+-        response.setStatus(200);
+-        IOUtils.copyLarge(data, out);
++        InputStream data = null;
++        try {
++            data = CNodeService.getInstance(request).get(session, id);
++            OutputStream out = response.getOutputStream();
++            response.setStatus(200);
++            IOUtils.copyLarge(data, out);
++        } finally {
++            if (data != null) {
++                try {
++                    data.close();
++                } catch (Exception e) {
++                    logMetacat.warn("CNResourceHandler.getObject - can't close the input stream which is used to read the object file since " + e.getMessage() );
++                }
++            }
++        }
++        
+ 
+     }
+ 
+diff --git a/metacat-2.13.0/src/edu/ucsb/nceas/metacat/restservice/v2/MNResourceHandler.java b/metacat-2.13.0/src/edu/ucsb/nceas/metacat/restservice/v2/MNResourceHandler.java
+index 26a455120..3c42654ba 100644
+--- a/metacat-2.13.0/src/edu/ucsb/nceas/metacat/restservice/v2/MNResourceHandler.java
++++ b/metacat-2.13.0/src/edu/ucsb/nceas/metacat/restservice/v2/MNResourceHandler.java
+@@ -1370,11 +1370,22 @@ protected void getObject(String pid) throws InvalidToken, ServiceFailure, NotAut
+             }
+             response.setContentType(mimeType);
+             response.setHeader("Content-Disposition", "inline; filename=\"" + filename+"\"");
++            InputStream data = null;
++            try {
++                data = MNodeService.getInstance(request).get(session, id);
++                out = response.getOutputStream();  
++                response.setStatus(200);
++                IOUtils.copyLarge(data, out);
++            } finally {
++                if (data != null) {
++                    try {
++                        data.close();
++                    } catch (Exception e) {
++                        logMetacat.warn("MNResourceHandler.getObject - can't close the input stream which is used to read the object file since " + e.getMessage() );
++                    }
++                }
++            }
+             
+-            InputStream data = MNodeService.getInstance(request).get(session, id);
+-
+-            out = response.getOutputStream();  
+-            IOUtils.copyLarge(data, out);
+             
+         }
+         else
