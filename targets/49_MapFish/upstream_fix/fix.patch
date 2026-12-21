@@ -1,0 +1,62 @@
+diff --git a/src/main/java/org/mapfish/print/PDFCustomBlocks.java b/src/main/java/org/mapfish/print/PDFCustomBlocks.java
+index 4b99ba65b0..9193c051b8 100644
+--- a/src/main/java/org/mapfish/print/PDFCustomBlocks.java
++++ b/src/main/java/org/mapfish/print/PDFCustomBlocks.java
+@@ -59,6 +59,7 @@ public class PDFCustomBlocks extends PdfPageEventHelper {
+     private PJsonObject footerParams;
+     private String backgroundPdf;
+     private final List<Exception> errors = Collections.synchronizedList(new ArrayList<Exception>());
++    private final List<PdfReader> readers;
+ 
+     /**
+      * cache of background PDF pages
+@@ -74,6 +75,7 @@ public PDFCustomBlocks(PdfWriter writer, RenderingContext context) {
+         this.writer = writer;
+         this.context = context;
+         writer.setPageEvent(this);
++        readers = new ArrayList<PdfReader>();
+     }
+ 
+     public void onStartPage(PdfWriter writer, Document document) {
+@@ -104,6 +106,7 @@ private void addBackground(PdfWriter writer, Document document, PdfContentByte d
+                 PdfImportedPage page = backgroundPdfs.get(backgroundPdf);
+                 if (page == null) {
+                     PdfReader reader = new PdfReader(backgroundPdf);
++                    this.readers.add(reader);
+                     page = writer.getImportedPage(reader, 1);
+                     backgroundPdfs.put(backgroundPdf, page);
+                 }
+@@ -222,4 +225,13 @@ public static abstract class AbsoluteDrawer {
+         public abstract void render(PdfContentByte dc) throws DocumentException;
+     }
+ 
++    public void closeReaders() {
++        for (int i = 0; i < this.readers.size(); i++) {
++            try {
++                this.readers.get(i).close();
++            } catch (Exception e) {
++                context.addError(e);
++            }
++        }
++    }
+ }
+diff --git a/src/main/java/org/mapfish/print/output/AbstractOutputFormat.java b/src/main/java/org/mapfish/print/output/AbstractOutputFormat.java
+index 3685095e15..e6c6056e44 100644
+--- a/src/main/java/org/mapfish/print/output/AbstractOutputFormat.java
++++ b/src/main/java/org/mapfish/print/output/AbstractOutputFormat.java
+@@ -8,6 +8,7 @@
+ import com.itextpdf.text.DocumentException;
+ import com.itextpdf.text.pdf.PdfStream;
+ import com.itextpdf.text.pdf.PdfWriter;
++import com.itextpdf.text.pdf.PdfReader;
+ 
+ public abstract class AbstractOutputFormat implements OutputFormat {
+ 
+@@ -31,6 +32,7 @@ protected RenderingContext doPrint(PrintParams params) throws DocumentException
+ 
+         doc.close();
+         writer.close();
++        context.getCustomBlocks().closeReaders();
+ 
+         return context;
+     }
