@@ -1,0 +1,41 @@
+diff --git a/nifi-nar-bundles/nifi-standard-bundle/nifi-standard-processors/src/main/java/org/apache/nifi/processors/standard/TailFile.java b/nifi-nar-bundles/nifi-standard-bundle/nifi-standard-processors/src/main/java/org/apache/nifi/processors/standard/TailFile.java
+index 3d6d3a05af86..626f7a44aef3 100644
+--- a/nifi-nar-bundles/nifi-standard-bundle/nifi-standard-processors/src/main/java/org/apache/nifi/processors/standard/TailFile.java
++++ b/nifi-nar-bundles/nifi-standard-bundle/nifi-standard-processors/src/main/java/org/apache/nifi/processors/standard/TailFile.java
+@@ -535,21 +535,22 @@ private List<File> getRolledOffFiles(final ProcessContext context, final long mi
+         }
+ 
+         final List<File> rolledOffFiles = new ArrayList<>();
+-        final DirectoryStream<Path> dirStream = Files.newDirectoryStream(directory.toPath(), rollingPattern);
+-        for (final Path path : dirStream) {
+-            final File file = path.toFile();
+-            final long lastMod = file.lastModified();
+-
+-            if (file.lastModified() < minTimestamp) {
+-                getLogger().debug("Found rolled off file {} but its last modified timestamp is before the cutoff (Last Mod = {}, Cutoff = {}) so will not consume it",
+-                    new Object[] {file, lastMod, minTimestamp});
+-
+-                continue;
+-            } else if (file.equals(tailFile)) {
+-                continue;
+-            }
++        try (final DirectoryStream<Path> dirStream = Files.newDirectoryStream(directory.toPath(), rollingPattern)) {
++            for (final Path path : dirStream) {
++                final File file = path.toFile();
++                final long lastMod = file.lastModified();
++
++                if (file.lastModified() < minTimestamp) {
++                    getLogger().debug("Found rolled off file {} but its last modified timestamp is before the cutoff (Last Mod = {}, Cutoff = {}) so will not consume it",
++                        new Object[] {file, lastMod, minTimestamp});
++
++                    continue;
++                } else if (file.equals(tailFile)) {
++                    continue;
++                }
+ 
+-            rolledOffFiles.add(file);
++                rolledOffFiles.add(file);
++            }
+         }
+ 
+         // Sort files based on last modified timestamp. If same timestamp, use filename as a secondary sort, as often
