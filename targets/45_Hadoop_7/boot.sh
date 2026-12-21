@@ -36,8 +36,11 @@ cat > $C/hdfs-site.xml <<EOC
   <property><name>dfs.datanode.data.dir</name><value>file:///work/run/data/dn</value></property>
   <property><name>dfs.client.read.shortcircuit</name><value>true</value></property>
   <property><name>dfs.domain.socket.path</name><value>/work/run/dn_socket</value></property>
+  <property><name>dfs.datanode.directoryscan.interval</name><value>-1</value></property>
 </configuration>
 EOC
+# dfs.datanode.directoryscan.interval=-1 (from MELT_bench 2026-12-18): the DirectoryScanner (default every 6 h, first scan at a random offset) finds the deliberately
+# missing meta file, sets the block genstamp to 0 and marks it corrupt; afterwards every read fails and the leak path is not reached (hit runs at 110 s .. 16 min).
 export HADOOP_HOME="/work/$DIST" HADOOP_CONF_DIR=$C HADOOP_ROOT_LOGGER=INFO,console
 # ActiveProcessorCount is NEEDED here: boot test 2026-12-08 without it fails at nofile 1024 on the 512-CPU host (DataNode exits: failed to create a child event loop, Too many open files); results/boot_noapc_2026-12-08/45_Hadoop_7_base.json.
 export JAVA_TOOL_OPTIONS="-XX:ActiveProcessorCount=4 -Djava.io.tmpdir=/work/tmp"

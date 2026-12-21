@@ -16,7 +16,6 @@ Suggested order: start with targets whose baseline is short (6, 12, 14, 74, 8, 1
 | 6_Jena | 20 | PASS; EMFILE at 21 / 21 | 100 | 2026-12-15 | EMFILE after only 21 triggers; budget_triggers is 100. |
 | 7_Artemis_2 | 1 | PASS; EMFILE at 766 / 766 | 1200 | 2026-12-07 |  |
 | 8_NiFi | 20 | PASS; EMFILE at 445 / 345 | 700 | 2026-12-16 | EMFILE counts of the two reference runs differ by up to 40 % between runs (586/410 and 445/345 seen). |
-| 10_Zeppelin | 20 | PASS; EMFILE at 2418 / 2381 | 3700 | 2026-12-15 |  |
 | 11_Wookie | 20 | PASS; EMFILE at 1175 / 1174 | 1800 | 2026-12-16 | Every leak trigger answers HTTP 500 (same in MELT_bench, the leak happens before the error). fd growth in a 60-trigger check was 6.8/trigger, MELT_bench noted 0.57. |
 | 12_Cassandra | 20 | PASS; EMFILE at 241 / 240 | 400 | 2026-12-15 |  |
 | 13_ActiveMQ | 20 | not run | - | - | MELT_bench needed 18820 triggers to EMFILE (max_triggers 57000); the run is long. |
@@ -31,7 +30,7 @@ Suggested order: start with targets whose baseline is short (6, 12, 14, 74, 8, 1
 | 25_Artemis_3 | 8 | PASS; EMFILE at 745 / 745 | 1200 | 2026-12-07 |  |
 | 27_IoTDB | 20 | not run | - | - | Long run: the original run needed about 2.9 h and 1136 triggers on 2026-12-16. |
 | 38_HBase_2 | 20 | FAIL; EMFILE at 7754 / None | - | 2026-12-16 | Needs the Maven compile classpath for the rebuilt control (recipe `evaluate_deps: maven`, `-Dhadoop.profile=3.0`); this step had not been confirmed when this file was written. |
-| 45_Hadoop_7 | 20 | FAIL; EMFILE at 11399 / 5307 | - | 2026-12-16 | Reference runs reached EMFILE at 11399 and 5307 triggers (2026-12-16). |
+| 45_Hadoop_7 | 20 | not run (after the boot.sh change) | - | - | boot.sh switches the DataNode DirectoryScanner off (2026-12-21, from MELT_bench): the scanner marks the block with the deliberately missing meta file corrupt at a random time, after which the leak path is not reached. The old reference runs (FAIL; EMFILE at 11399 / 5307, 2026-12-16) were made without this setting and are void. |
 | 48_Datashare | 20 | not run | - | - | The indexer sometimes drops a child document (2398 of 2400). boot.sh indexes again up to 3 times. MELT_bench needed about 3.1 million triggers (max_triggers 9445000): the baseline can take a day. |
 | 49_MapFish | 20 | PASS; EMFILE at 2868 / 3245 | 4900 | 2026-12-17 | JSON POST trigger (`content_type` header). |
 | 50_Defold | 20 | PASS; EMFILE at 4321 / 4301 | 6500 | 2026-12-17 | Needs JDK 25 (in the image); the server runs from extender-2.12.1.jar (single file, swap into BOOT-INF/classes). |
@@ -55,3 +54,6 @@ Suggested order: start with targets whose baseline is short (6, 12, 14, 74, 8, 1
 ## Arodnap results of the first six targets
 They exist only on the maintainer's disk (`results/`, not in git): several Arodnap builds and settings were tried while the setup was made, so they are not a reference result. Run `python3 sc.py arodnap T --ext` yourself and record what you get.
 Seen on the maintainer's disk: most runs ended in `FAIL_TOOL` (whole-program inference or compilation of the captured sources inside Arodnap), a few ran out of memory at the default heap (the harness now fixes `-Xmx64g`), and 72_IoTDB_2 produced a patch that did not stop EMFILE.
+
+## Removed targets
+- 10_Zeppelin (removed 2026-12-21, as in MELT_bench): its EMFILE (2418 / 2381 above in older versions of this file) came from orphan Spark interpreter processes left by the old trigger (20 sessions restarting one shared interpreter setting), not from the target leak. With a race-free trigger the leak is freed by GC and does not reach EMFILE at 20 sessions.

@@ -4,7 +4,7 @@
   "issue": "HDFS-17978",
   "jdk": "17",
   "resource_class": "file",
-  "melt_bench_commit": "177ab15",
+  "melt_bench_commit": "59c5cc3",
   "dist": {
     "url": "https://archive.apache.org/dist/hadoop/common/hadoop-3.5.0/hadoop-3.5.0.tar.gz",
     "dir": "hadoop-3.5.0",
