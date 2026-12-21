@@ -49,7 +49,7 @@ Suggested order: start with targets whose baseline is short (6, 12, 14, 74, 8, 1
 | 81_Phoenix | 20 | PASS; EMFILE at 167 / 167 | 300 | 2026-12-17 |  |
 | 82_HBase_6 | 1 | PASS; EMFILE at 330 / 331 | 500 | 2026-12-21 | Sessions 1 since 2026-12-21 (user decision: targets that reach EMFILE at 1 session run with 1 session; before: 8 sessions, 307 / 313, 2026-12-07). MELT_bench s1 onset 330 triggers / 547 s. Upstream-fix oracle 2026-12-21 (HBASE-26533 554580f966, StoreScanner hunk; sessions 1, 495 triggers): PASS, fd growth -0.001 vs 1.989 per trigger. |
 | 83_HBase_7 | 1 (pending) | baseline pending | - | 2026-12-21 | Trigger reverted 2026-12-21 to the original single-table Trig94 on t1 (same as MELT_bench): the per-session tables of 1a07cf0 were only needed for 20 sessions. The 20-session baseline (70 / 67, budget 200) is void. |
-| 86_Ozone | 20 | PASS; EMFILE at 180 / 182 | 300 | 2026-12-17 |  |
+| 86_Ozone | 1 | PASS; EMFILE at 195 / 195 | 300 | 2026-12-21 | Sessions 1 since 2026-12-21 (user decision: targets that reach EMFILE at 1 session run with 1 session; before: 20 sessions, 180 / 182). MELT_bench s1 onset 194 triggers / 512 s (780 directory fds at EMFILE, 4 per container download). Upstream-fix oracle 2026-12-21 (HDDS-2481 0d86870c3c, BACKPORT of the includePath try-with-resources only: the other hunks need later code; see upstream_fix/SOURCE.txt; sessions 1, 295 triggers): PASS, fd growth 0.0 vs 4.0 per trigger. |
 
 ## Check of 2026-12-17 (fetch, 60-trigger check, baseline)
 All 33 new targets fetched and booted; every target ran the 60-trigger check (`reset` + `exhaust --max-triggers 60`, fd types of the server read from `/proc/<pid>/fd`); 21 ran `baseline` with the unchanged scenarios (all control PASS, numbers in the table).

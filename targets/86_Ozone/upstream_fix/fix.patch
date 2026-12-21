@@ -1,0 +1,28 @@
+diff -ru a/hadoop-hdds/container-service/src/main/java/org/apache/hadoop/ozone/container/keyvalue/TarContainerPacker.java b/hadoop-hdds/container-service/src/main/java/org/apache/hadoop/ozone/container/keyvalue/TarContainerPacker.java
+--- a/hadoop-hdds/container-service/src/main/java/org/apache/hadoop/ozone/container/keyvalue/TarContainerPacker.java
++++ b/hadoop-hdds/container-service/src/main/java/org/apache/hadoop/ozone/container/keyvalue/TarContainerPacker.java
+@@ -29,6 +29,7 @@
+ import java.nio.file.Path;
+ import java.nio.file.Paths;
+ import java.util.stream.Collectors;
++import java.util.stream.Stream;
+ 
+ import org.apache.hadoop.ozone.OzoneConsts;
+ import org.apache.hadoop.ozone.container.common.interfaces.Container;
+@@ -227,11 +228,12 @@
+   private void includePath(String containerPath, String subdir,
+       ArchiveOutputStream archiveOutputStream) throws IOException {
+ 
+-    for (Path path : Files.list(Paths.get(containerPath))
+-        .collect(Collectors.toList())) {
++    try (Stream<Path> dirEntries = Files.list(Paths.get(containerPath))) {
++      for (Path path : dirEntries.collect(Collectors.toList())) {
+ 
+-      includeFile(path.toFile(), subdir + "/" + path.getFileName(),
+-          archiveOutputStream);
++        includeFile(path.toFile(), subdir + "/" + path.getFileName(),
++            archiveOutputStream);
++      }
+     }
+   }
+ 
