@@ -18,7 +18,9 @@ How it works (no Maven, no Ant, no dependency download):
       loose classes in WEB-INF/classes or BOOT-INF/classes) and the archive is written again with the same entry order and the same compression of every entry (Spring Boot nested jars stay STORED).
     - "swap_dirs": [relative dirs under /work] (an exploded war that the server runs, for example <tomcat>/webapps/<app>): those directories are used instead of dist.dir.
     - loose classes under .../WEB-INF/classes and .../BOOT-INF/classes of the tree are handled like a jar (compile classpath, replacement, new classes).
+    - .nar files of the tree (NiFi): unpacked, their jars are on the classpath and swapped into, a changed .nar is written again (same entry order and compression).
   "evaluate_sourcepath": [dirs relative to the source root]: passed to javac as -sourcepath (with -implicit:none) for types the shipped jars lack (constants-only interfaces).
+  A compiled file of the pristine source whose class no jar of the run tree holds stops the build (exit 3, status class_not_in_dist) instead of adding an unused copy.
 The result is written to /logs/build/<variant>.json (files, release, jars changed, classes replaced, compile time).
 Exit codes: 0 swapped, 2 compile error (patch rejected by the compiler), 3 nothing to compile / setup error.
 """
@@ -249,6 +251,20 @@ def main():
     jars = []
     for r_ in roots:
         jars += all_jars(r_)
+    # NiFi .nar files (zip archives of jars under META-INF/bundled-dependencies/): unpacked to a temporary tree so that their jars are on the compile classpath and
+    # can be swapped into; a changed .nar is written again like a .war. The server unpacks the .nar files to work/nar/ at boot, which `reset` removed.
+    nars = {}
+    for r_ in roots:
+        for dirpath, _, names in os.walk(r_):
+            for n in sorted(names):
+                if n.endswith(".nar"):
+                    nar = f"{dirpath}/{n}"
+                    st = tempfile.mkdtemp(prefix="sc_nar_", dir="/tmp")
+                    atexit.register(shutil.rmtree, st, True)
+                    with zipfile.ZipFile(nar) as z_:
+                        z_.extractall(st)
+                    nars[st] = nar
+                    jars += all_jars(st)
     pseudo = {}
     pdir = tempfile.mkdtemp(prefix="sc_loose_", dir="/tmp")
     atexit.register(shutil.rmtree, pdir, True)
@@ -317,6 +333,19 @@ def main():
         if "$" in base and re.sub(r"\$.*$", "", base) in outer and entry not in produced:
             for j in js:
                 per_jar.setdefault(j, {"replace": {}, "remove": set()})["remove"].add(entry)
+    # every compiled file that exists in the pristine source must have its class in some jar of the run tree; otherwise the swap would only add an unused copy
+    missing = []
+    for p, rel in files:
+        if os.path.exists(f"{src_root}/{rel}"):
+            pk, cl = package_and_class(p)
+            entry = (pk.replace(".", "/") + "/" if pk else "") + cl + ".class"
+            if entry not in idx:
+                missing.append(entry)
+    if missing:
+        res["status"] = "class_not_in_dist"
+        res["missing_classes"] = missing
+        json.dump(res, open(f"/logs/build/{a.variant}.json", "w"), indent=1)
+        die(3, f"no jar of the run tree contains {missing}: the server would never load the compiled classes (archive format not handled?)")
     new_only = [n for n in produced if n not in idx]
     if new_only:
         home = holders[0] if holders else (jars[0] if jars else None)
@@ -326,7 +355,7 @@ def main():
             per_jar.setdefault(home, {"replace": {}, "remove": set()})["replace"][n] = produced[n]
     if not per_jar:
         die(3, "no jar of the run tree contains the compiled classes: wrong source tree or wrong target?")
-    changed, sigs = [], 0
+    changed, sigs, changed_nars = [], 0, set()
     for j, d in sorted(per_jar.items()):
         if j in pseudo:
             apply_loose(pseudo[j], d["replace"], d["remove"])
@@ -334,7 +363,13 @@ def main():
         else:
             sigs += rewrite_jar(j, d["replace"], d["remove"])
             name = os.path.relpath(j, stage if stage else "/work")
+        nst = next((s for s in nars if j.startswith(s + "/")), None)
+        if nst:
+            changed_nars.add(nst)
+            name = os.path.relpath(nars[nst], "/work") + "!/" + os.path.relpath(j, nst)
         changed.append({"jar": (os.path.basename(archive) + "!/" + name) if archive else name, "replaced": len(d["replace"]), "removed": len(d["remove"])})
+    for nst in sorted(changed_nars):
+        repack_archive(nars[nst], nst)
     if archive:
         repack_archive(archive, stage)
     shutil.rmtree(out, ignore_errors=True)

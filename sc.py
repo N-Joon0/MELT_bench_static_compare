@@ -162,6 +162,8 @@ def up(t, emfile_root=None):
         cmd += ["--add-host", h]
     if (sc.get("docker") or {}).get("cgroupns"):
         cmd += ["--cgroupns", sc["docker"]["cgroupns"]]
+    for cap in (sc.get("docker") or {}).get("cap_add", []):             # e.g. SYS_PTRACE for targets whose boot.sh / trigger attaches strace
+        cmd += ["--cap-add", cap]
     root = emfile_root or emfile_jdk_root()
     if root:
         v = str(recipe(t)["jdk"])
