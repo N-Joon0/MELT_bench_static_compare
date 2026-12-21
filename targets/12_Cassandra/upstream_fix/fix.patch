@@ -1,0 +1,33 @@
+--- a/src/java/org/apache/cassandra/db/CollationController.java
++++ b/src/java/org/apache/cassandra/db/CollationController.java
+@@ -255,6 +255,7 @@
+ 
+                 IColumnIterator iter = filter.getSSTableColumnIterator(sstable);
+                 iteratorMaxTimes.put(iter, sstable.getMaxTimestamp());
++                iterators.add(iter);
+                 if (iter.getColumnFamily() != null)
+                 {
+                     ColumnFamily cf = iter.getColumnFamily();
+@@ -269,10 +270,19 @@
+             // If we saw a row tombstone, do a second pass through the iterators we
+             // obtained from the sstables and drop any whose maxTimestamp < that of the
+             // row tombstone
+-            for (Map.Entry<IColumnIterator, Long> entry : iteratorMaxTimes.entrySet())
++            if (mostRecentRowTombstone > Long.MIN_VALUE)
+             {
+-                if (entry.getValue() >= mostRecentRowTombstone)
+-                    iterators.add(entry.getKey());
++                Iterator<IColumnIterator> it = iterators.iterator();
++                while (it.hasNext())
++                {
++                    IColumnIterator iter = it.next();
++                    Long maxTimestamp = iteratorMaxTimes.get(iter);
++                    if (maxTimestamp != null && maxTimestamp < mostRecentRowTombstone)
++                    {
++                        FileUtils.closeQuietly(iter);
++                        it.remove();
++                    }
++                }
+             }
+ 
+             // we need to distinguish between "there is no data at all for this row" (BF will let us rebuild that efficiently)
