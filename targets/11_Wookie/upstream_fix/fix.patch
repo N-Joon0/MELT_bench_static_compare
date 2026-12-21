@@ -1,0 +1,28 @@
+diff --git a/parser/java/src/org/apache/wookie/w3c/W3CWidgetFactory.java b/parser/java/src/org/apache/wookie/w3c/W3CWidgetFactory.java
+index 77c50758..066138f3 100644
+--- a/parser/java/src/org/apache/wookie/w3c/W3CWidgetFactory.java
++++ b/parser/java/src/org/apache/wookie/w3c/W3CWidgetFactory.java
+@@ -257,7 +257,7 @@ public void setEncodings(final String[] encodings) throws Exception {
+ 	 * @throws BadManifestException
+ 	 */
+ 	private W3CWidget processWidgetPackage(File zipFile, String defaultIdentifier) throws BadWidgetZipFileException, BadManifestException{
+-		ZipFile zip;
++	  ZipFile zip;
+ 		try {
+ 			zip = new ZipFile(zipFile);
+ 		} catch (IOException e) {
+@@ -302,7 +302,14 @@ private W3CWidget processWidgetPackage(File zipFile, String defaultIdentifier) t
+ 				throw e;
+ 			} catch (Exception e){
+ 				throw new BadManifestException(e);
++			} finally {	
++			    try {
++            zip.close();
++          } catch (IOException e) {
++            _logger.error("Unable to close wgt file:" + e.getMessage());
++          }
+ 			}
++			
+ 		}
+ 		else{
+ 			// no manifest file found in zip archive
