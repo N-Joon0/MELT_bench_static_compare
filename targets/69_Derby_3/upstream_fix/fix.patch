@@ -1,0 +1,43 @@
+--- a/java/engine/org/apache/derby/impl/load/ExportWriteData.java
++++ b/java/engine/org/apache/derby/impl/load/ExportWriteData.java
+@@ -67,12 +67,37 @@
+       URL url = new URL(outputFileName);
+       outputFileName = url.getFile();
+     } catch (MalformedURLException ex) {}
+-    FileOutputStream anOutputStream = new FileOutputStream(outputFileName);
+-    BufferedOutputStream buffered = new BufferedOutputStream(anOutputStream);
++
++    FileOutputStream anOutputStream = null;
++    BufferedOutputStream buffered = null;
++
++    try {
++        anOutputStream = new FileOutputStream(outputFileName);
++        buffered = new BufferedOutputStream(anOutputStream);
+     
+-    aStream = dataCodeset == null ?
++        aStream = dataCodeset == null ?
+     		new OutputStreamWriter(buffered) :
+     		new OutputStreamWriter(buffered, dataCodeset);    	        
++    } catch (Exception e) {
++        // might have failed to setup export file stream. for example 
++        // user has specified invalid codeset or incorrect file path. 
++        // close the opened file streams.
++
++        if (aStream == null) {
++            if (buffered != null) {
++                buffered.close();
++            } else {
++                if(anOutputStream != null)
++                    anOutputStream .close();
++            }
++        } else {
++            // close the main export file stream.
++            aStream.close();
++        }
++
++        // throw back the original exception.
++        throw e;
++    }
+   }
+ 
+   /**if control file says true for column definition, write it as first line of the

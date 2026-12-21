@@ -1,0 +1,11 @@
+Upstream fix of DERBY-2456: apache/derby (GitHub mirror) commit 052d75767ad519df27d310f3a1febc8413da52d4 "DERBY-2456 (export file stream was not closed when export fails due to an invalid codeset)" (svn trunk r520684, https://github.com/apache/derby/commit/052d75767a.patch, downloaded 2026-12-21).
+
+fix.patch is a BACKPORT, not the upstream diff. It changes ExportWriteData.java only.
+
+Why: upstream patches trunk's ExportWriteData.openFiles(), which at that time also opened an external LOB file (lobsInExtFile, lobOutputStream, lobOutBinaryStream, lobCharStream). In 10.2.2.0 the method is openFile() and has no LOB streams, so the upstream hunk does not apply.
+
+What the backport keeps from the upstream fix: anOutputStream and buffered are declared null before a try block; the open/wrap sequence (FileOutputStream, BufferedOutputStream, OutputStreamWriter with the optional codeset) runs inside the try; catch (Exception e) closes what was opened (buffered if it exists, else anOutputStream; aStream if it was already created) and rethrows e. Code and comments are copied from upstream; only the LOB lines are left out. No new class (a catch block adds none), openFile() keeps its private signature, and the code compiles at --release 8.
+
+Dropped: the LOB-stream part of the upstream catch block and try body (that code does not exist in 10.2.2.0) and the ImportExportTest.java hunk (test only, re-enables testInvalidEncoding).
+
+The fix.patch was produced with diff -u against an edited copy of the pristine 10.2.2.0 file, so the tab/space mix of the context lines matches the source; it applies without offset or fuzz.
