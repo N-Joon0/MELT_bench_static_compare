@@ -1,0 +1,49 @@
+diff --git a/confignode/src/main/java/org/apache/iotdb/confignode/persistence/ProcedureInfo.java b/confignode/src/main/java/org/apache/iotdb/confignode/persistence/ProcedureInfo.java
+index 6a45ea3d8dceb..aebab36ddbdec 100644
+--- a/confignode/src/main/java/org/apache/iotdb/confignode/persistence/ProcedureInfo.java
++++ b/confignode/src/main/java/org/apache/iotdb/confignode/persistence/ProcedureInfo.java
+@@ -38,6 +38,7 @@
+ import java.nio.file.Paths;
+ import java.util.List;
+ import java.util.concurrent.ConcurrentHashMap;
++import java.util.stream.Stream;
+ 
+ public class ProcedureInfo {
+ 
+@@ -49,10 +50,8 @@ public class ProcedureInfo {
+   private final ConcurrentHashMap<Long, ProcedureWAL> procWALMap = new ConcurrentHashMap<>();
+ 
+   public void load(List<Procedure> procedureList) {
+-    try {
+-      Files.list(Paths.get(procedureWalDir))
+-          .filter(
+-              path -> path.getFileName().toString().endsWith(ProcedureStore.PROCEDURE_WAL_SUFFIX))
++    try (Stream<Path> s = Files.list(Paths.get(procedureWalDir))) {
++      s.filter(path -> path.getFileName().toString().endsWith(ProcedureStore.PROCEDURE_WAL_SUFFIX))
+           .sorted(
+               (p1, p2) ->
+                   Long.compareUnsigned(
+diff --git a/confignode/src/main/java/org/apache/iotdb/confignode/procedure/store/ProcedureStore.java b/confignode/src/main/java/org/apache/iotdb/confignode/procedure/store/ProcedureStore.java
+index 9700675728a8f..123199d84119e 100644
+--- a/confignode/src/main/java/org/apache/iotdb/confignode/procedure/store/ProcedureStore.java
++++ b/confignode/src/main/java/org/apache/iotdb/confignode/procedure/store/ProcedureStore.java
+@@ -34,6 +34,7 @@
+ import java.nio.file.Paths;
+ import java.util.List;
+ import java.util.concurrent.ConcurrentHashMap;
++import java.util.stream.Stream;
+ 
+ public class ProcedureStore implements IProcedureStore {
+ 
+@@ -79,9 +80,8 @@ public void setRunning(boolean running) {
+    * @param procedureList procedureList
+    */
+   public void load(List<Procedure> procedureList) {
+-    try {
+-      Files.list(Paths.get(procedureWalDir))
+-          .filter(path -> path.getFileName().toString().endsWith(PROCEDURE_WAL_SUFFIX))
++    try (Stream<Path> s = Files.list(Paths.get(procedureWalDir))) {
++      s.filter(path -> path.getFileName().toString().endsWith(PROCEDURE_WAL_SUFFIX))
+           .sorted(
+               (p1, p2) ->
+                   Long.compareUnsigned(

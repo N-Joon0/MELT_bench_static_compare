@@ -1,0 +1,5 @@
+Upstream fix of IOTDB-5118 ("FileMetric opens too many file descriptors"): apache/iotdb commit 67bbd2e7a96a3d8d273348081a8bb4e366446b90 "[To rel/1.0][IOTDB-5118] FileMetric opens too many file descriptors (#8348)", the rel/1.0 backport (https://github.com/apache/iotdb/commit/67bbd2e7.patch, downloaded 2026-12-21).
+
+fix.patch = the upstream diff, EXACT, restricted to the ProcedureInfo.java and ProcedureStore.java hunks (confignode). Both put the Files.list stream of load() into try-with-resources (try (Stream<Path> s = Files.list(...))) and add the import of java.util.stream.Stream. Applies cleanly to 1.0.0.
+
+Dropped: the hunks of server/.../service/metrics/FileMetrics.java, server/.../wal/WALManager.java, server/.../wal/buffer/AbstractWALBuffer.java, server/.../wal/node/WALNode.java and server/.../wal/recover/WALNodeRecoverTask.java. They belong to the WAL file count metric of the data node (server module), a different code path from the leak of this target (ProcedureInfo.load in the config node), and they add a new method (WALManager.getTotalFileNum) used across classes. No test files in the commit.
