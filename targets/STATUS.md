@@ -47,7 +47,7 @@ Suggested order: start with targets whose baseline is short (6, 12, 14, 74, 8, 1
 | 75_Storm | 20 | not run | - | - | Every trigger answers HTTP 500 (same in MELT_bench). MELT_bench needed about 20 million triggers (max_triggers 62801000): the baseline can take a day. |
 | 80_Artemis_4 | 20 | PASS; EMFILE at 422 / 342 | 700 | 2026-12-15 |  |
 | 81_Phoenix | 20 | PASS; EMFILE at 167 / 167 | 300 | 2026-12-17 |  |
-| 82_HBase_6 | 8 | PASS; EMFILE at 307 / 313 | 500 | 2026-12-07 |  |
+| 82_HBase_6 | 1 | PASS; EMFILE at 330 / 331 | 500 | 2026-12-21 | Sessions 1 since 2026-12-21 (user decision: targets that reach EMFILE at 1 session run with 1 session; before: 8 sessions, 307 / 313, 2026-12-07). MELT_bench s1 onset 330 triggers / 547 s. Upstream-fix oracle 2026-12-21 (HBASE-26533 554580f966, StoreScanner hunk; sessions 1, 495 triggers): PASS, fd growth -0.001 vs 1.989 per trigger. |
 | 83_HBase_7 | 1 (pending) | baseline pending | - | 2026-12-21 | Trigger reverted 2026-12-21 to the original single-table Trig94 on t1 (same as MELT_bench): the per-session tables of 1a07cf0 were only needed for 20 sessions. The 20-session baseline (70 / 67, budget 200) is void. |
 | 86_Ozone | 20 | PASS; EMFILE at 180 / 182 | 300 | 2026-12-17 |  |
 

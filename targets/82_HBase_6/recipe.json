@@ -21,8 +21,8 @@
  ],
  "leak_fd_kind": "file",
  "run": {
-  "sessions": 8,
-  "max_triggers": 900,
+  "sessions": 1,
+  "max_triggers": 1000,
   "fd_limit": 1024,
   "measure_cmdline_contains": null
  },
