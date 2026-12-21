@@ -1,0 +1,7 @@
+Upstream fix of DERBY-5418: apache/derby (GitHub mirror) commit e2807b6be464d6fd87f1a5d971514c9d8fd4758a "DERBY-5418 Network server session's close method neglects to close down any open trace file" (svn trunk r1173446, https://github.com/apache/derby/commit/e2807b6be4.patch, downloaded 2026-12-21).
+
+fix.patch = the upstream diff, EXACT. It changes Session.java only (one line: Session.close() calls setTraceOff(), which stops the DssTrace com buffer trace and closes its trace file). The commit has no other files.
+
+Only change against the upstream file: the path prefix. The SC source root of this target is src/63_Derby/ (it holds db-derby-10.8.1.2-src/ and db-derby-10.8.1.2-doc-src/), so java/drda/... became db-derby-10.8.1.2-src/java/drda/... in the diff --git, --- and +++ lines. The hunk applies to the 10.8.1.2 source without offset or fuzz.
+
+Note: leak_files names DssTrace.java (where the trace FileOutputStream is opened); the fix closes it from Session.java. setTraceOff() is an existing protected method of Session, so no new class and no signature change.
