@@ -1,0 +1,113 @@
+diff -ru a/llap-server/src/java/org/apache/hadoop/hive/llap/log/LlapRoutingAppenderPurgePolicy.java b/llap-server/src/java/org/apache/hadoop/hive/llap/log/LlapRoutingAppenderPurgePolicy.java
+--- a/llap-server/src/java/org/apache/hadoop/hive/llap/log/LlapRoutingAppenderPurgePolicy.java
++++ b/llap-server/src/java/org/apache/hadoop/hive/llap/log/LlapRoutingAppenderPurgePolicy.java
+@@ -18,9 +18,13 @@
+ package org.apache.hadoop.hive.llap.log;
+ 
+ import java.util.Collections;
++import java.util.Map;
+ import java.util.Set;
+ import java.util.concurrent.ConcurrentHashMap;
+ import java.util.concurrent.ConcurrentMap;
++import java.util.concurrent.Executors;
++import java.util.concurrent.ScheduledExecutorService;
++import java.util.concurrent.TimeUnit;
+ 
+ import com.google.common.base.Preconditions;
+ import org.apache.logging.log4j.Logger;
+@@ -28,6 +32,7 @@
+ import org.apache.logging.log4j.core.LogEvent;
+ import org.apache.logging.log4j.core.appender.routing.PurgePolicy;
+ import org.apache.logging.log4j.core.appender.routing.RoutingAppender;
++import org.apache.logging.log4j.core.config.AppenderControl;
+ import org.apache.logging.log4j.core.config.plugins.Plugin;
+ import org.apache.logging.log4j.core.config.plugins.PluginAttribute;
+ import org.apache.logging.log4j.core.config.plugins.PluginFactory;
+@@ -49,8 +54,15 @@
+       Collections.newSetFromMap(new ConcurrentHashMap<String, Boolean>());
+   private final String name;
+ 
++  // HIVE-24569: appenders that see no event for this long are purged, as with the
++  // IdlePurgePolicy (timeToLive = 60 SECONDS) that the upstream fix configures. This closes the
++  // file of a per-query appender that a late log event re-created after the query completed.
++  private static final long IDLE_TIME_TO_LIVE_MS = TimeUnit.SECONDS.toMillis(60);
++  private final ConcurrentMap<String, Long> lastUsed = new ConcurrentHashMap<>();
++  private ScheduledExecutorService idlePurger;
++
+   // The Routing appender, which manages underlying appenders
+-  private RoutingAppender routingAppender;
++  private volatile RoutingAppender routingAppender;
+ 
+   public LlapRoutingAppenderPurgePolicy(String name) {
+     LOGGER.trace("Created " + LlapRoutingAppenderPurgePolicy.class.getName() + " with name=" + name);
+@@ -64,12 +76,56 @@
+   @Override
+   public void initialize(RoutingAppender routingAppender) {
+     this.routingAppender = routingAppender;
++    startIdlePurger();
++  }
++
++  private synchronized void startIdlePurger() {
++    if (idlePurger == null) {
++      idlePurger = Executors.newSingleThreadScheduledExecutor(r -> {
++        Thread t = new Thread(r, "LlapRoutingAppenderIdlePurger-" + name);
++        t.setDaemon(true);
++        return t;
++      });
++      idlePurger.scheduleWithFixedDelay(this::purge, IDLE_TIME_TO_LIVE_MS, IDLE_TIME_TO_LIVE_MS,
++          TimeUnit.MILLISECONDS);
++    }
+   }
+ 
++  /**
++   * Purges the per-query appenders that have been idle for longer than IDLE_TIME_TO_LIVE_MS
++   * (HIVE-24569). Runs periodically on the idle purger thread.
++   */
+   @Override
+   public void purge() {
+-    // Nothing to do here. This is not invoked by the log4j framework. Should likely not be in
+-    // the log4j interface
++    RoutingAppender ra = routingAppender;
++    if (ra == null) {
++      return;
++    }
++    try {
++      long now = System.currentTimeMillis();
++      for (Map.Entry<String, Long> entry : lastUsed.entrySet()) {
++        Long last = entry.getValue();
++        if (now - last < IDLE_TIME_TO_LIVE_MS) {
++          continue;
++        }
++        String key = entry.getKey();
++        if (!lastUsed.remove(key, last)) {
++          continue;
++        }
++        // Only appenders created per route (LlapWrappedAppender); never a referenced appender
++        // such as RFA of the default route, which deleteAppender would stop.
++        AppenderControl control = ra.getAppenders().get(key);
++        if (control != null && control.getAppender() instanceof LlapWrappedAppender) {
++          knownAppenders.remove(key);
++          if (LOGGER.isDebugEnabled()) {
++            LOGGER.debug("Deleting idle Appender for key: " + key);
++          }
++          ra.deleteAppender(key);
++        }
++      }
++    } catch (RuntimeException e) {
++      LOGGER.warn("Idle purge failed on purgePolicyWithName=" + name, e);
++    }
+   }
+ 
+   @Override
+@@ -77,9 +133,11 @@
+     Marker marker = event.getMarker();
+     if (marker != null && marker.getName() != null && marker.getName().equals(Log4jQueryCompleteMarker.EOF_MARKER)) {
+       LOGGER.debug("Received " + Log4jQueryCompleteMarker.EOF_MARKER + " for key. Attempting cleanup.");
++      lastUsed.remove(key);
+       keyComplete(key);
+     }
+     else {
++      lastUsed.put(key, System.currentTimeMillis());
+       if (knownAppenders.add(key)) {
+         if (LOGGER.isDebugEnabled()) {
+           LOGGER.debug("Registered key: [" + key + "] on purgePolicyWithName=" + name +
