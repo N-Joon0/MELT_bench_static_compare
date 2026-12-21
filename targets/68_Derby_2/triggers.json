@@ -1,0 +1,4 @@
+{"_comment": "68_Derby_2 (DERBY-3883): one trigger = one network-client session (driver/ClobUpd.java upd, run with the single-file launcher inside the target container against derbyclient.jar): getClob of a 20000-char Clob, setString(1, 30000 chars) 20 times, commit. Every setString after the first runs LOBStreamControl.replaceBytes with an old temp file and a block that ends at the last byte, so the old temp LOBFile (/work/data/lobdb/tmp/lob*.tmp) stays open (20 calls since MELT_bench 2026-12-21, user decision; the survey used 2 calls, 1 fd per trigger).",
+ "triggers": [
+  {"id": "leak_clob_replace", "group": "leak", "adapter": "exec", "timeout_s": 60, "events_per_trigger": 1, "spec": {"ok_exit": [0], "cmd": ["bash", "-c", "/usr/lib/jvm/java-11-openjdk-amd64/bin/java -XX:ActiveProcessorCount=2 -cp /work/db-derby-10.4.2.0-bin/lib/derbyclient.jar /scenario/driver/ClobUpd.java upd | grep -q 'upd ok'"]}}
+]}

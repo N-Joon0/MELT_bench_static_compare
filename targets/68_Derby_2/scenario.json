@@ -1,0 +1,13 @@
+{
+  "name": "68_Derby_2",
+  "issue_id": "DERBY-3883 (Derby 10.4.2.0 LOBStreamControl.replaceBytes leaves the old temp LOB file open)",
+  "port": 1527,
+  "health": {"kind": "tcp", "port": 1527},
+  "boot_script": "boot.sh",
+  "process_match": ["derbyrun.jar"],
+  "triggers_file": "triggers.json",
+  "boot_timeout": 120,
+  "check_wait": 60,
+  "prepare": "bash /scenario/prepare.sh",
+  "prepare_timeout": 240
+}

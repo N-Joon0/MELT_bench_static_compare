@@ -1,0 +1,10 @@
+{
+  "num": 68,
+  "name": "68_Derby_2",
+  "lead_id": "R14-02",
+  "project": "Apache Derby (LOB temporary files, used by the network server)",
+  "batch": 2,
+  "jdk": "11",
+  "resource_class_final": "file",
+  "gc_reclaim": "가능"
+}

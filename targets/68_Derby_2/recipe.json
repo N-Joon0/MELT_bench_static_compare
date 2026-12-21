@@ -1,0 +1,28 @@
+{
+  "num": 68,
+  "name": "68_Derby_2",
+  "issue": "DERBY-3883",
+  "jdk": "11",
+  "resource_class": "file",
+  "melt_bench_commit": "59c5cc3",
+  "dist": {
+    "url": "https://archive.apache.org/dist/db/derby/db-derby-10.4.2.0/db-derby-10.4.2.0-bin.tar.gz",
+    "dir": "db-derby-10.4.2.0-bin",
+    "alg": "sha512",
+    "sha": "87823c918783fd33eac2870de9748b3075e1ecdb779fa06dce20f4dbac6271a7b8ea92241eeda417e1dbd920746c92fc9e0559d4ce0e53e7ca162dc43c973ea9"
+  },
+  "source": {
+    "url": "https://archive.apache.org/dist/db/derby/db-derby-10.4.2.0/db-derby-10.4.2.0-src.tar.gz"
+  },
+  "leak_files": [
+    "db-derby-10.4.2.0-src/java/engine/org/apache/derby/impl/jdbc/LOBStreamControl.java"
+  ],
+  "leak_fd_kind": "file",
+  "run": {
+    "sessions": 20,
+    "max_triggers": 3000,
+    "fd_limit": 1024,
+    "measure_cmdline_contains": null
+  },
+  "upstream_source_page": "https://archive.apache.org/dist/db/derby/db-derby-10.4.2.0/db-derby-10.4.2.0-src.tar.gz (the apache/derby GitHub mirror has no release tags; LOBStreamControl.java at commit ed0be21aa93c011a70ce5a317a2586dfaee279c9, the last change before the fix ff45fc9788, is byte-identical to the tarball file; only md5 is published for the tarballs, the dist sha512 was computed)"
+}
