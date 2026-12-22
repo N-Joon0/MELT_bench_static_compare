@@ -117,8 +117,25 @@ def jdk_env(t):
     return {"JDK_HOME": f"/usr/lib/jvm/java-{v}-openjdk-amd64", "JDK_VERSION": v}
 
 
+EMFILE_JDK_ROOT_DEFAULT = "/root/project/MELT_bench/tools/jdk-emfile/jdk"   # <jdk>L = the EMFILE-note JDKs of MELT_bench (tools/jdk-emfile/build.sh)
+
+
 def emfile_jdk_root():
-    return os.environ.get("SC_EMFILE_JDK_ROOT")
+    """Root of the patched (EMFILE note) JDKs. Required since 2026-12-22 (user decision): SC counts only a real EMFILE, the same rule as MELT_bench."""
+    return os.environ.get("SC_EMFILE_JDK_ROOT", EMFILE_JDK_ROOT_DEFAULT)
+
+
+def require_note_jdk(t):
+    """Abort unless the container's JDK (JDK_HOME) is the patched one. Mounts are fixed at creation: an older container has the stock JDK and must be recreated
+    (`sc.py rm T --yes && sc.py up T`; work/, logs/, pristine/ stay on the host)."""
+    root = emfile_jdk_root()
+    v = str(recipe(t)["jdk"])
+    if not os.path.isfile(f"{root}/{v}L/lib/libjava.so"):
+        raise SystemExit(f"{t}: patched JDK {root}/{v}L missing (MELT_bench tools/jdk-emfile/build.sh {v}L)")
+    home = jdk_env(t)["JDK_HOME"]
+    r = dx(t, ["grep", "-c", "EMFILE_NOTE_FILE", f"{home}/lib/libjava.so"], check=False)
+    if r.returncode != 0:
+        raise SystemExit(f"{t}: {home} in container {cname(t)} is the stock JDK (no EMFILE note). Recreate the container: sc.py rm {t} --yes && sc.py up {t}")
 
 
 # ------------------------------------------------------------------ commands
@@ -328,7 +345,7 @@ def cmd_boot(a):
 
 
 def exhaust(t, run_name, max_triggers=None, sessions=None, no_stop=False, max_seconds=0):
-    cmd = ["python3", "-I", "/sc/sc_exhaust.py", "--run", run_name, "--fd-limit", str(FD_LIMIT)]
+    cmd = ["python3", "-I", "/sc/sc_exhaust.py", "--run", run_name, "--fd-limit", str(FD_LIMIT), "--criterion", "real"]   # real EMFILE only (2026-12-22)
     if max_triggers:
         cmd += ["--max-triggers", str(max_triggers)]
     if sessions:
@@ -426,6 +443,7 @@ def cycle(t, tag, variant=None, patched_dir=None, max_triggers=None, sessions=No
         log(f"{t}: build {variant}: {b.get('status')} ({tb:.1f} s)")
         if b.get("status") != "swapped":
             return None, b, {"build_s": round(tb, 1)}, name
+    require_note_jdk(t)
     info = boot(t, name)
     if not info["healthy"]:
         return {"boot_failed": True, "boot": info}, b, {"build_s": round(tb, 1)}, name
