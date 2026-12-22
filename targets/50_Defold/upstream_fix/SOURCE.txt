@@ -1,0 +1,3 @@
+Exact upstream diff: defold/extender PR 882 "Fix fd leak in cleanup job", merge commit f12f6e88116494b72b706ed42e99246ddfb77207
+(https://github.com/defold/extender/commit/f12f6e88116494b72b706ed42e99246ddfb77207.patch, downloaded 2026-12-22; mail header and signature removed, diff unchanged).
+AsyncBuilder.cleanUnusedResults wraps the Files.list stream in try-with-resources (first in extender-v2.12.2). Applies cleanly to the extender-v2.12.1 tag source.
