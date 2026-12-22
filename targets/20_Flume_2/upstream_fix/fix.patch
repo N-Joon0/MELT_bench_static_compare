@@ -1,0 +1,42 @@
+diff --git a/src/java/com/cloudera/flume/handlers/text/TailSource.java b/src/java/com/cloudera/flume/handlers/text/TailSource.java
+--- a/src/java/com/cloudera/flume/handlers/text/TailSource.java
++++ b/src/java/com/cloudera/flume/handlers/text/TailSource.java
+@@ -167,12 +167,27 @@
+      * Restart random accessfile cursor
+      */
+     void resetRAF() {
+-      raf = null;
++      flush();
+       lastReadOffset = 0;
+       lastMod = 0;
+     }
+ 
+     /**
++     * Release the file handle of the current RandomAccessFile (backport of the
++     * raf.close() in Cursor.flush() of FLUME-252 / FLUME-248).
++     */
++    void flush() {
++      if (raf != null) {
++        try {
++          raf.close(); // release handles
++        } catch (IOException e) {
++          LOG.error("problem closing file " + e.getMessage(), e);
++        }
++      }
++      raf = null;
++    }
++
++    /**
+      * There is a race here on file system states -- a truly evil dir structure
+      * can change things between these calls. Nothing we can really do though.
+      * 
+@@ -338,6 +353,9 @@
+ 
+           synchronized (rmCursors) {
+             cursors.removeAll(rmCursors);
++            for (Cursor c : rmCursors) {
++              c.flush();
++            }
+             rmCursors.clear();
+           }
+ 

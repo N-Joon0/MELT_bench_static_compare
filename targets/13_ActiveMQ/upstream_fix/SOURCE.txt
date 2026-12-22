@@ -1,0 +1,3 @@
+Upstream fix of AMQ-3007: apache/activemq commit d650d0c7e1e700316a34baee889fbd948c30da72 "apply fix from https://issues.apache.org/activemq/browse/AMQ-3007" (svn trunk r1028637, 2010-10-29; https://github.com/apache/activemq/commit/d650d0c7.patch, downloaded 2026-12-21).
+
+fix.patch is the exact upstream diff (the commit has one file and one hunk; only the mail header was removed). It adds `catch (IOException ioe) { reason = ioe; }` after the OverlappingFileLockException catch in LockFile.lock(), so when tryLock() throws an IOException the existing else branch runs closeReadFile() before rethrowing, instead of leaving the RandomAccessFile open. The diff lines keep the CRLF line endings of LockFile.java. Applies to 5.4.1 without offset or fuzz.
