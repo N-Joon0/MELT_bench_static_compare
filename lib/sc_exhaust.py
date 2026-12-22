@@ -29,6 +29,7 @@ import subprocess
 import sys
 import threading
 import time
+import http.client
 import urllib.error
 import urllib.parse
 import urllib.request
@@ -84,6 +85,11 @@ class HttpAdapter:
         self.timeout = float(trig.get("timeout_s", 30))
         self.min_interval = float(trig.get("min_interval_s", 0))
         self.last = 0.0
+        # "keep_alive": true (opt-in per trigger, added 2026-12-22 for 14_Solr): one persistent HTTP/1.1 connection per session, like the MELT_bench sender.
+        # Default (false): urllib, a new connection with `Connection: close` per request. Jetty 6 (Solr 3.5) leaves every such accepted socket to GC, so at 1 session
+        # with a fast trigger the server held up to ~940 socket fds and reached EMFILE on sockets even with the leak fixed.
+        self.keep_alive = bool(trig.get("keep_alive"))
+        self.conn = None
 
     @staticmethod
     def res(v, unique):
@@ -126,6 +132,8 @@ class HttpAdapter:
         elif m in ("POST", "PUT") and not step.get("query_params"):
             data = urllib.parse.urlencode(params).encode()
             headers.setdefault("Content-Type", "application/x-www-form-urlencoded")
+        if self.keep_alive:
+            return self.one_keep_alive(m, url, data, headers)
         req = urllib.request.Request(url, data=data, method=m, headers=headers)
         try:
             with urllib.request.urlopen(req, timeout=self.timeout) as r:
@@ -134,6 +142,27 @@ class HttpAdapter:
         except urllib.error.HTTPError as e:
             e.read()
             return e.code
+
+    def one_keep_alive(self, m, url, data, headers):
+        path = url[len(self.base):] or "/"
+        for attempt in (0, 1):                       # a connection the server closed in the meantime is opened again once
+            if self.conn is None:
+                self.conn = http.client.HTTPConnection("127.0.0.1", int(self.sc["port"]), timeout=self.timeout)
+            try:
+                self.conn.request(m, path, body=data, headers=headers)
+                r = self.conn.getresponse()
+                r.read()
+                if (r.getheader("Connection") or "").lower() == "close":
+                    self.conn.close()
+                    self.conn = None
+                return r.status
+            except (http.client.HTTPException, ConnectionError, OSError):
+                try:
+                    self.conn.close()
+                finally:
+                    self.conn = None
+                if attempt:
+                    raise
 
     def send(self, unique):
         if self.min_interval:
@@ -149,7 +178,9 @@ class HttpAdapter:
         return "ok" if main is not None and main < 400 else f"HTTP{main}"
 
     def close(self):
-        pass
+        if self.conn is not None:
+            self.conn.close()
+            self.conn = None
 
 
 class ExecAdapter:

@@ -1,5 +1,5 @@
-{"_comment": "14_Solr: one trigger = GET /solr/admin/ (index.jsp calls ShowFileRequestHandler.getFileContents(admin-extra.html), which stays open; survey 1 fd per trigger).",
+{"_comment": "14_Solr: one trigger = GET /solr/admin/ (index.jsp calls ShowFileRequestHandler.getFileContents(admin-extra.html), which stays open; survey 1 fd per trigger). keep_alive (2026-12-22): one persistent connection per session as in MELT_bench; with a new connection per request Jetty 6 leaves each accepted socket to GC and the server reached EMFILE on sockets even with the leak fixed.",
  "triggers": [
-  {"id": "leak_admin_page", "group": "leak", "adapter": "http", "events_per_trigger": 1, "spec": {"steps": [
+  {"id": "leak_admin_page", "group": "leak", "adapter": "http", "events_per_trigger": 1, "keep_alive": true, "spec": {"steps": [
     {"method": "GET", "endpoint": "/solr/admin/", "main": true}]}}
 ]}

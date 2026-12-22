@@ -19,6 +19,8 @@ How it works (no Maven, no Ant, no dependency download):
     - "swap_dirs": [relative dirs under /work] (an exploded war that the server runs, for example <tomcat>/webapps/<app>): those directories are used instead of dist.dir.
     - loose classes under .../WEB-INF/classes and .../BOOT-INF/classes of the tree are handled like a jar (compile classpath, replacement, new classes).
     - .nar files of the tree (NiFi): unpacked, their jars are on the classpath and swapped into, a changed .nar is written again (same entry order and compression).
+    - "nested_wars": [paths under /work of .war files inside the tree that the server deploys]: unpacked, their WEB-INF/lib jars and WEB-INF/classes are swapped into and
+      placed after the tree's jars on the classpath, a changed war is written again (same entry order and compression). Opt-in, only targets that list it (14_Solr).
   "evaluate_sourcepath": [dirs relative to the source root]: passed to javac as -sourcepath (with -implicit:none) for types the shipped jars lack (constants-only interfaces).
   A compiled file of the pristine source whose class no jar of the run tree holds stops the build (exit 3, status class_not_in_dist) instead of adding an unused copy.
 The result is written to /logs/build/<variant>.json (files, release, jars changed, classes replaced, compile time).
@@ -265,6 +267,22 @@ def main():
                         z_.extractall(st)
                     nars[st] = nar
                     jars += all_jars(st)
+    # recipe "nested_wars": [paths relative to /work of .war files INSIDE the distribution tree that the server deploys, e.g. Solr's example/webapps/solr.war].
+    # Opt-in per target (added 2026-12-22 for 14_Solr, where the server runs the core jar of solr.war and the swap went only into the unused dist/ copy):
+    # each listed war is unpacked to a temporary tree, its WEB-INF/lib jars and WEB-INF/classes are swapped into like the jars of the tree, and a changed war is written
+    # again with the same entry order and compression. Its jars come AFTER the jars of the tree on the javac classpath, so the compile of every other target is unchanged.
+    wars = {}
+    war_jars = []
+    for rel in rec.get("nested_wars") or []:
+        war = f"/work/{rel}"
+        if not os.path.isfile(war):
+            die(3, f"{war} missing (nested_wars of recipe.json): run `sc.py reset` first")
+        st = tempfile.mkdtemp(prefix="sc_war_", dir="/tmp")
+        atexit.register(shutil.rmtree, st, True)
+        with zipfile.ZipFile(war) as z_:
+            z_.extractall(st)
+        wars[st] = war
+        war_jars += all_jars(st)
     pseudo = {}
     pdir = tempfile.mkdtemp(prefix="sc_loose_", dir="/tmp")
     atexit.register(shutil.rmtree, pdir, True)
@@ -274,8 +292,14 @@ def main():
             pack_loose(cdir, pj)
             pseudo[pj] = cdir
             jars.append(pj)
-    skipped_bad = [j for j in jars if j not in pseudo and not readable_zip(j)]   # placeholder / truncated jars of a shipped tree (javac would stop with `zip END header not found`)
-    jars = sorted(j for j in jars if j not in skipped_bad)
+    for st in wars:                                    # loose WEB-INF/classes of a nested war
+        for cdir in loose_class_dirs(st):
+            pj = f"{pdir}/loose{len(pseudo)}.jar"
+            pack_loose(cdir, pj)
+            pseudo[pj] = cdir
+            war_jars.append(pj)
+    skipped_bad = [j for j in jars + war_jars if j not in pseudo and not readable_zip(j)]   # placeholder / truncated jars of a shipped tree (javac would stop with `zip END header not found`)
+    jars = sorted(j for j in jars if j not in skipped_bad) + sorted(j for j in war_jars if j not in skipped_bad)
     idx = index_jars(jars)
     # release: class-file version of the original class of the first file
     pkg, cls = package_and_class(files[0][0])
@@ -351,11 +375,15 @@ def main():
         home = holders[0] if holders else (jars[0] if jars else None)
         if home is None:
             die(3, "no jar to hold the new classes")
+        homes = [home]
+        if wars and holders:                           # nested_wars: the class lives in the tree and in the war; new classes go to every jar that holds the first class
+            homes = list(dict.fromkeys(holders))
         for n in new_only:
-            per_jar.setdefault(home, {"replace": {}, "remove": set()})["replace"][n] = produced[n]
+            for h in homes:
+                per_jar.setdefault(h, {"replace": {}, "remove": set()})["replace"][n] = produced[n]
     if not per_jar:
         die(3, "no jar of the run tree contains the compiled classes: wrong source tree or wrong target?")
-    changed, sigs, changed_nars = [], 0, set()
+    changed, sigs, changed_nars, changed_wars = [], 0, set(), set()
     for j, d in sorted(per_jar.items()):
         if j in pseudo:
             apply_loose(pseudo[j], d["replace"], d["remove"])
@@ -367,9 +395,15 @@ def main():
         if nst:
             changed_nars.add(nst)
             name = os.path.relpath(nars[nst], "/work") + "!/" + os.path.relpath(j, nst)
+        wst = next((s for s in wars if j.startswith(s + "/") or (j in pseudo and pseudo[j].startswith(s + "/"))), None)
+        if wst:
+            changed_wars.add(wst)
+            name = os.path.relpath(wars[wst], "/work") + "!/" + os.path.relpath(pseudo.get(j, j), wst)
         changed.append({"jar": (os.path.basename(archive) + "!/" + name) if archive else name, "replaced": len(d["replace"]), "removed": len(d["remove"])})
     for nst in sorted(changed_nars):
         repack_archive(nars[nst], nst)
+    for wst in sorted(changed_wars):
+        repack_archive(wars[wst], wst)
     if archive:
         repack_archive(archive, stage)
     shutil.rmtree(out, ignore_errors=True)

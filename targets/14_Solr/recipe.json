@@ -19,6 +19,9 @@
   "leak_files": [
     "solr/core/src/java/org/apache/solr/handler/admin/ShowFileRequestHandler.java"
   ],
+  "nested_wars": [
+    "apache-solr-3.5.0/example/webapps/solr.war"
+  ],
   "leak_fd_kind": "file",
   "run": {
     "sessions": 1,
