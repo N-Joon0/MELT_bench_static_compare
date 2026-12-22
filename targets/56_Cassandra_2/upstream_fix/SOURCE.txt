@@ -1,0 +1,4 @@
+Hand port (not a downloaded diff) of the CASSANDRA-3257 fix as released in 0.8.7: SSLFactory.createSSLContext keeps the truststore and keystore
+FileInputStreams in locals and closes both in a finally block (FileUtils.closeQuietly). Written 2026-12-22 by the MELT_bench multi-fd session for the
+MELT_bench oracle (results/tuned_leak_56_Cassandra_2_2026-12-22_s1_restart_oracle_fix3257/upstream_fix/SSLFactory.diff, MB oracle PASS: 270/270 triggers,
+no EMFILE, 0 keystore/truststore fds at the end) and turned into this unified diff against the 0.8.6 source without changes.

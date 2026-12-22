@@ -1,0 +1,40 @@
+--- a/src/java/org/apache/cassandra/security/SSLFactory.java	2026-12-22 05:15:37.074442536 +0000
++++ b/src/java/org/apache/cassandra/security/SSLFactory.java	2026-12-22 05:15:37.076963338 +0000
+@@ -77,6 +77,8 @@
+ 
+     private static SSLContext createSSLContext(EncryptionOptions options) throws IOException {
+         SSLContext ctx;
++        java.io.FileInputStream tsf = null; // CASSANDRA-3257 fix (as in 0.8.7): close the store streams
++        java.io.FileInputStream ksf = null;
+         try {
+             ctx = SSLContext.getInstance(PROTOCOL);
+             TrustManagerFactory tmf = null;
+@@ -84,12 +86,14 @@
+ 
+             tmf = TrustManagerFactory.getInstance(ALGORITHM);
+             KeyStore ts = KeyStore.getInstance(STORE_TYPE);
+-            ts.load(new FileInputStream(options.truststore), options.truststore_password.toCharArray());
++            tsf = new FileInputStream(options.truststore);
++            ts.load(tsf, options.truststore_password.toCharArray());
+             tmf.init(ts);
+ 
+             kmf = KeyManagerFactory.getInstance(ALGORITHM);
+             KeyStore ks = KeyStore.getInstance(STORE_TYPE);
+-            ks.load(new FileInputStream(options.keystore), options.keystore_password.toCharArray());
++            ksf = new FileInputStream(options.keystore);
++            ks.load(ksf, options.keystore_password.toCharArray());
+             kmf.init(ks, options.keystore_password.toCharArray());
+ 
+             ctx.init(kmf.getKeyManagers(), tmf.getTrustManagers(), null);
+@@ -97,6 +101,11 @@
+         } catch (Exception e) {
+             throw new IOException("Error creating the initializing the SSL Context", e);
+         }
++        finally
++        {
++            org.apache.cassandra.io.util.FileUtils.closeQuietly(tsf);
++            org.apache.cassandra.io.util.FileUtils.closeQuietly(ksf);
++        }
+         return ctx;
+     }
+ }

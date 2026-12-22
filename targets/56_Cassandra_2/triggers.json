@@ -1,4 +1,4 @@
-{"_comment": "56_Cassandra_2 (CASSANDRA-3257): one trigger = trigger.sh inside the target container: nodetool disablegossip / enablegossip on node2 makes node1 (the target JVM) convict node2 and reconnect; every outbound internode connect runs SSLFactory.createSSLContext, which leaves the keystore and truststore files open (survey 2 fds per reconnect, +9 each after 9 reconnects).",
+{"_comment": "56_Cassandra_2 (CASSANDRA-3257): one trigger = trigger.sh inside the target container: restart of node2 (since 2026-12-22; was nodetool disablegossip / enablegossip); while node2 is unreachable, every connect attempt of node1 (the target JVM, OutboundTcpConnection.connect, every 100 ms) runs SSLFactory.createSSLContext, which leaves the keystore and truststore files open (2 fds per attempt, about 7 fds per restart; s1 EMFILE after 146-178 triggers).",
  "triggers": [
   {"id": "leak_gossip_flap", "group": "leak", "adapter": "exec", "timeout_s": 150, "events_per_trigger": 1,
    "spec": {"ok_exit": [0], "cmd": ["bash", "/scenario/trigger.sh"]}}
