@@ -1,0 +1,12 @@
+--- a/hadoop-hdfs-project/hadoop-hdfs/src/main/java/org/apache/hadoop/hdfs/server/datanode/DataNode.java	2026-12-22 05:52:07.795541264 +0000
++++ b/hadoop-hdfs-project/hadoop-hdfs/src/main/java/org/apache/hadoop/hdfs/server/datanode/DataNode.java	2026-12-22 05:52:07.797463016 +0000
+@@ -2497,6 +2497,9 @@
+       LOG.debug("requestShortCircuitFdsForRead failed", e);
+       throw new ShortCircuitFdsUnsupportedException("This DataNode's " +
+           "FsDatasetSpi does not support short-circuit local reads");
++    } catch (IOException e) {
++      IOUtils.cleanupWithLogger(LOG, fis);
++      throw e;
+     }
+     return fis;
+   }

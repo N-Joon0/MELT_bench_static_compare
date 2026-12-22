@@ -1,6 +1,6 @@
 #!/bin/bash
-# 45_Hadoop_7 prepare (inside the container, after the health check, before any trigger): wait until the DataNode has registered at the NameNode, write the 1 KB file /f1 (one block), then delete
-# the .meta file of its block in the DataNode storage; every later short-circuit read of /f1 makes DataNode.requestShortCircuitFdsForRead open the block file and then fail on the missing meta
+# 45_Hadoop_7 prepare (inside the container, after the health check, before any trigger): wait until the DataNode has registered at the NameNode, write the 20 1 KB files /f1../f20 (one block each), then
+# delete the .meta files of their blocks in the DataNode storage; every later short-circuit read of one of them makes DataNode.requestShortCircuitFdsForRead open the block file and then fail on the missing meta
 # file (the block fd stays open). Then wait until the JVM start-up is over (young GC count stable for 15 s): the Cleaner closes the leaked fds at every collection.
 set -u
 export JAVA_HOME=/usr/lib/jvm/java-17-openjdk-amd64
@@ -14,10 +14,13 @@ for i in $(seq 1 60); do
 done
 [ "$live" = yes ] || { echo "prepare: datanode did not register" >&2; exit 1; }
 head -c 1024 /dev/zero | tr '\0' 'a' > /work/tmp/f1.dat
-$H dfs -put -f /work/tmp/f1.dat /f1 || { echo "prepare: put failed" >&2; exit 1; }
-M=$(find /work/run/data/dn -name 'blk_*.meta' | head -1)
-[ -n "$M" ] || { echo "prepare: no block meta file found" >&2; exit 1; }
-rm -f "$M"
+# 20 one-block files (multi-fd trigger, 2026-12-22): /f1../f20, all block meta files deleted (the trigger reads all 20 in one client)
+for k in $(seq 1 20); do cp /work/tmp/f1.dat /work/tmp/f$k.dat; done
+$H dfs -put -f $(for k in $(seq 1 20); do echo /work/tmp/f$k.dat; done) / || { echo "prepare: put failed" >&2; exit 1; }
+for k in $(seq 1 20); do $H dfs -mv /f$k.dat /f$k || { echo "prepare: mv failed" >&2; exit 1; }; done
+M=$(find /work/run/data/dn -name 'blk_*.meta')
+[ "$(echo "$M" | grep -c meta)" -ge 20 ] || { echo "prepare: expected 20 block meta files, found $(echo "$M" | grep -c meta)" >&2; exit 1; }
+rm -f $M
 J=/usr/lib/jvm/java-17-openjdk-amd64/bin/jstat
 P=$(ps -eo pid,args | awk '/org.apache.hadoop.hdfs.server.datanode.DataNode/ && /java/ && !/awk/ && !/prepare.sh/ {print $1}' | head -1)
 [ -n "$P" ] || { echo "prepare: no datanode process" >&2; exit 1; }
