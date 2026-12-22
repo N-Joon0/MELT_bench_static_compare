@@ -1,0 +1,10 @@
+{
+  "num": 15,
+  "name": "15_Flume",
+  "lead_id": "R03-02",
+  "project": "Apache Flume (Cloudera Flume 0.9.x agent node)",
+  "batch": 2,
+  "jdk": "11",
+  "resource_class_final": "file",
+  "gc_reclaim": "가능"
+}

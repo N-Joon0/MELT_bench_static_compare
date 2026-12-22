@@ -1,0 +1,5 @@
+{"_comment": "15_Flume (FLUME-234): one trigger = trigger.sh I inside the target container: the flume shell pushes a new node config syslogTcp(5140) -> seqfile(file:///work/out/fI), one syslog line; since 2026-12-21 the config is a fanout of 20 seqfile sinks, so the reconfiguration closes 20 SeqfileEventSinks whose LocalFSFileOutputStream keeps its FileOutputStream open (20 fds per trigger; survey with one sink: 1 fd per trigger).",
+ "triggers": [
+  {"id": "leak_seqfile_reconfig", "group": "leak", "adapter": "exec", "timeout_s": 120, "events_per_trigger": 1,
+   "spec": {"ok_exit": [0], "cmd": ["bash", "/scenario/trigger.sh", "{unique}"]}}
+]}

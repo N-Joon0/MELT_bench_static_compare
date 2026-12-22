@@ -1,0 +1,11 @@
+--- a/src/java/org/apache/hadoop/io/FlushingSequenceFileWriter.java	2026-12-22 05:33:43.148190932 +0000
++++ b/src/java/org/apache/hadoop/io/FlushingSequenceFileWriter.java	2026-12-22 05:33:43.150228588 +0000
+@@ -134,7 +134,7 @@
+     // super(conf, out, keyClass, valClass, metadata);
+ 
+     // instead we duplicate the constructor code.
+-    this.ownOutputStream = false;
++    this.ownOutputStream = true;
+     init(null, conf, out, keyClass, valClass, false, null, metadata);
+ 
+     initializeFileHeader();
