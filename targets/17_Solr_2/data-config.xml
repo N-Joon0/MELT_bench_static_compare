@@ -1,0 +1,13 @@
+<dataConfig>
+  <dataSource type="FileDataSource" encoding="UTF-8"/>
+  <document>
+    <!-- One import reads every /work/in/g<k>.txt (k = 1..20, written by boot.sh): FileListEntityProcessor lists the files, the nested PlainTextEntityProcessor
+         reads each one (DataImportHandler wiki, FileListEntityProcessor with a nested entity). 2026-12-21 multi-fd trigger test. -->
+    <entity name="files" processor="FileListEntityProcessor" baseDir="/work/in" fileName="^g[0-9]+\.txt$" rootEntity="false" dataSource="null">
+      <entity name="f" processor="PlainTextEntityProcessor" url="${files.fileAbsolutePath}" transformer="TemplateTransformer">
+        <field column="plainText" name="content"/>
+        <field column="messageId" template="${files.file}"/>
+      </entity>
+    </entity>
+  </document>
+</dataConfig>

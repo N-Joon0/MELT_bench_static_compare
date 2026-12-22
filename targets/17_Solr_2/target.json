@@ -1,0 +1,10 @@
+{
+  "num": 17,
+  "name": "17_Solr_2",
+  "lead_id": "R03-18",
+  "project": "Apache Solr (DataImportHandler contrib)",
+  "batch": 2,
+  "jdk": "11",
+  "resource_class_final": "file",
+  "gc_reclaim": "가능"
+}

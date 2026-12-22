@@ -1,0 +1,5 @@
+{"_comment": "17_Solr_2 (SOLR-1598): one trigger = one DIH full-import (GET /solr/mail/dataimport?command=full-import&clean=false&commit=true) over /work/in/g1.txt..g20.txt (data-config.xml: FileListEntityProcessor with a nested PlainTextEntityProcessor; 2026-12-21 multi-fd change, was one file f0.txt per import) and a wait until the import status is idle again (an import that starts while another runs is ignored and would not leak); PlainTextEntityProcessor.nextRow leaves the reader, i.e. one fd on the text file, open for every file (20 fds per trigger, readlink 2026-12-21; survey with one file: 1 fd per trigger). Sent with curl inside the container.",
+ "triggers": [
+  {"id": "leak_dih_import", "group": "leak", "adapter": "exec", "timeout_s": 60, "events_per_trigger": 1,
+   "spec": {"ok_exit": [0], "cmd": ["bash", "-c", "U=http://127.0.0.1:8983/solr/mail/dataimport; curl -sf -o /dev/null -m 30 \"$U?command=full-import&clean=false&commit=true\" || exit 1; for i in $(seq 1 200); do curl -sf -m 10 \"$U?command=status\" | grep -q 'status\">idle<' && exit 0; sleep 0.05; done; exit 2"]}}
+]}

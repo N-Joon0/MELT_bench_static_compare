@@ -1,0 +1,4 @@
+SOLR-1598 patch by Noble Paul (Jira attachment 12426076, fix version 1.5; upstream commit 77847c63): `IOUtils.closeQuietly(r);` before `return row;` in
+PlainTextEntityProcessor.nextRow, plus the commons-io import. Taken from the MELT_bench oracle of 2026-12-22
+(results/tuned_leak_17_Solr_2_2026-12-22_s1_oracle_fix1598/upstream_fix/PlainTextEntityProcessor.diff, MB oracle PASS: 300/300 triggers, fd flat at 48) and turned into
+this unified diff against the 1.4.1 source in the distribution without changes.

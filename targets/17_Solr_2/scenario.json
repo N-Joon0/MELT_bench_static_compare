@@ -1,0 +1,13 @@
+{
+  "name": "17_Solr_2",
+  "issue_id": "SOLR-1598 (Solr 1.4.1 DIH PlainTextEntityProcessor.nextRow never closes the reader)",
+  "port": 8983,
+  "health": {"kind": "http", "url": "http://127.0.0.1:8983/solr/mail/admin/ping", "ok_codes": [200]},
+  "boot_script": "boot.sh",
+  "process_match": ["start.jar"],
+  "triggers_file": "triggers.json",
+  "boot_timeout": 180,
+  "check_wait": 60,
+  "prepare": "bash /scenario/prepare.sh",
+  "prepare_timeout": 240
+}

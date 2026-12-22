@@ -1,0 +1,31 @@
+{
+  "num": 17,
+  "name": "17_Solr_2",
+  "issue": "SOLR-1598",
+  "jdk": "11",
+  "resource_class": "file",
+  "melt_bench_commit": "5c7110f",
+  "dist": {
+    "url": "https://archive.apache.org/dist/lucene/solr/1.4.1/apache-solr-1.4.1.tgz",
+    "dir": "apache-solr-1.4.1",
+    "alg": "sha512",
+    "sha": "b61784b8678022d37f3d56f12989e48bc2d0eb53843be66e89bde556a0bd1358fdd6f4e8541274ade1e4ed8a3a0b3fad7793e465f8092a5775b44b355cd9a859"
+  },
+  "source": {
+    "in_dist": "contrib/dataimporthandler/src/main/java"
+  },
+  "leak_files": [
+    "contrib/dataimporthandler/src/main/java/org/apache/solr/handler/dataimport/PlainTextEntityProcessor.java"
+  ],
+  "nested_wars": [
+    "apache-solr-1.4.1/example/webapps/solr.war"
+  ],
+  "leak_fd_kind": "file",
+  "run": {
+    "sessions": 1,
+    "max_triggers": 3000,
+    "fd_limit": 1024,
+    "measure_cmdline_contains": null
+  },
+  "upstream_source_page": "the distribution itself (no separate source archive for 1.4.1; PGP signature verified in the MELT_bench survey, sha512 computed there); unfixed line at https://github.com/apache/lucene-solr/blob/b51f7c5fd6f8d3bd7acb68d2c4e6394f172edcc4/contrib/dataimporthandler/src/main/java/org/apache/solr/handler/dataimport/PlainTextEntityProcessor.java#L53. The DIH classes the server loads are in WEB-INF/lib of example/webapps/solr.war (solrconfig.xml of example-DIH loads only the -extras jar from dist/), hence nested_wars."
+}
