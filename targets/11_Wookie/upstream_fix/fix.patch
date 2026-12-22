@@ -26,3 +26,43 @@ index 77c50758..066138f3 100644
  		}
  		else{
  			// no manifest file found in zip archive
+diff --git a/src/org/apache/wookie/util/WidgetJavascriptSyntaxAnalyzer.java b/src/org/apache/wookie/util/WidgetJavascriptSyntaxAnalyzer.java
+index 80e25ff0..e29cd6da 100644
+--- a/src/org/apache/wookie/util/WidgetJavascriptSyntaxAnalyzer.java
++++ b/src/org/apache/wookie/util/WidgetJavascriptSyntaxAnalyzer.java
+@@ -96,6 +96,7 @@ private void parseDeprecatedMethods() throws IOException {
+           _logger.warn(message);
+         }
+       }
++      lineReader.close();
+     }
+ 	}
+ 	
+@@ -123,6 +124,7 @@ private void parseNonstandardMethods() throws IOException {
+           _logger.warn(message);
+         }
+       }
++      lineReader.close();
+     }
+   }
+ 	
+@@ -153,6 +155,7 @@ private void parseIEIncompatibilities() throws IOException {
+ 					_logger.warn(message);
+ 				}
+ 			}
++			lineReader.close();
+ 		}
+ 	}
+ 	
+diff --git a/src/org/apache/wookie/util/html/StartPageProcessor.java b/src/org/apache/wookie/util/html/StartPageProcessor.java
+index cb3e3093..75f6c527 100644
+--- a/src/org/apache/wookie/util/html/StartPageProcessor.java
++++ b/src/org/apache/wookie/util/html/StartPageProcessor.java
+@@ -50,6 +50,7 @@ public void processStartFile(File startFile, W3CWidget model, IContentEntity con
+ 		setContentType(engine, content);
+ 		FileWriter writer = new FileWriter(startFile);
+ 		engine.process(writer);
++		writer.close();
+ 	}
+ 	
+ 	private void setContentType(IHtmlProcessor engine, IContentEntity content){
