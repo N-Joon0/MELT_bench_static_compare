@@ -1,5 +1,0 @@
-{"_comment": "80_Artemis_4: one trigger = send 20 durable large messages (200000 bytes) to q1 and restart the broker (driver/trigger.sh). The journal load of the new JVM opens the large-message file of every stored message and never closes it: after k triggers the broker holds about 20*k fds (survey: 20 per 20 messages). The server pid changes at every trigger.",
- "triggers": [
-  {"id": "leak_large_send_restart", "group": "leak", "adapter": "exec", "timeout_s": 240, "events_per_trigger": 1,
-   "spec": {"ok_exit": [0], "cmd": ["bash", "/scenario/driver/trigger.sh"]}}
-]}
