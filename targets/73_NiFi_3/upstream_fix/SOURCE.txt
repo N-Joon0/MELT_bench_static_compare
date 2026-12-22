@@ -1,0 +1,3 @@
+Exact upstream diff: apache/nifi commit b30fbe1f3bb2 "NIFI-888 EncryptContent for PGP Leaks File Handles." (2015-08-21; the MELT_bench survey's GitHub compare
+base for the fix; https://github.com/apache/nifi/commit/b30fbe1f3bb2.patch, downloaded 2026-12-22; mail header and signature removed, diff unchanged).
+OpenPGPKeyBasedEncryptor: validateKeyring, getPublicKey and the decrypt callback open the key ring files in try-with-resources. Applies cleanly to nifi-0.2.1.
