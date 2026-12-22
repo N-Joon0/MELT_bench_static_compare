@@ -1,0 +1,3 @@
+Upstream fix of AMQ-1380: apache/activemq-activeio commit 70b3b96e13e00ccbde7268e040747c08c03e7164 "Patch applied for AMQ-1380" (svn r646352, https://github.com/apache/activemq-activeio/commit/70b3b96.patch, downloaded 2026-12-21).
+fix.patch = the exact upstream diff (the commit has a single hunk pair in one file, nothing dropped; only the mail header was stripped). Applies cleanly to activeio-3.1.0.
+Note: the leak line is in ControlFile.java (L59, new RandomAccessFile), but the fix is in LogFileManager.java: initialize() is wrapped in try/catch JournalLockedException, which calls controlFile.dispose() and rethrows. So the oracle rebuilds LogFileManager, not ControlFile.

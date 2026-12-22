@@ -1,0 +1,27 @@
+diff --git a/activeio-core/src/main/java/org/apache/activeio/journal/active/LogFileManager.java b/activeio-core/src/main/java/org/apache/activeio/journal/active/LogFileManager.java
+index b72fc13..920c61e 100644
+--- a/activeio-core/src/main/java/org/apache/activeio/journal/active/LogFileManager.java
++++ b/activeio-core/src/main/java/org/apache/activeio/journal/active/LogFileManager.java
+@@ -105,7 +105,8 @@ public LogFileManager(File logDirectory, int onlineLogFileCount, int initialLogF
+     }
+ 
+     void initialize(int onlineLogFileCount) throws IOException {
+-
++      try
++      {
+         LogFileNode logFiles[] = new LogFileNode[onlineLogFileCount];
+ 
+         // Create the log directory if it does not exist.
+@@ -176,6 +177,12 @@ void initialize(int onlineLogFileCount) throws IOException {
+                     
+         loadedFromCleanShutDown = false;
+         storeState();
++      }
++      catch (JournalLockedException e)
++      {
++        controlFile.dispose();
++        throw e;
++      }
+     }
+ 
+     private void checkAppendLog() throws IOException {
