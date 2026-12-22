@@ -18,6 +18,13 @@ for _w in $(seq 1 30); do [ -z "$(ps -eo pid,args | awk '/org.apache.wookie.serv
 sleep 1
 
 cd "/work/$DIST" || exit 1
+# JSP fix for JDK 11 (2026-12-22, user decision): the upload trigger forwards to /admin/uploadresults.jsp, and Jasper (jsp-2.1-6.1.3) compiles JSPs with
+# Eclipse JDT core-3.1.1, which cannot read JDK 11 class files (ClassFormatException), so every upload answered HTTP 500 after the leak line had run.
+# Take core-3.1.1.jar off the startup.sh classpath (lib/*), so Jasper falls back to AntJavaCompiler (ant-1.6.5 in lib/) and the JDK's javac, and set the
+# JSP compiler source/target to 1.8 in WEB-INF/web.xml (Jasper's default 1.5 is rejected by javac 11). The server code is unchanged; uploads now answer 200.
+[ -f lib/core-3.1.1.jar ] && mv lib/core-3.1.1.jar core-3.1.1.jar.off
+WX=build/webapp/wookie/WEB-INF/web.xml
+grep -q compilerTargetVM "$WX" || sed -i '0,/<servlet>/s##<servlet><servlet-name>jsp</servlet-name><servlet-class>org.apache.jasper.servlet.JspServlet</servlet-class><init-param><param-name>compilerSourceVM</param-name><param-value>1.8</param-value></init-param><init-param><param-name>compilerTargetVM</param-name><param-value>1.8</param-value></init-param><load-on-startup>0</load-on-startup></servlet>\n\t<servlet>#' "$WX"
 rm -rf widgetDatabase wservices upload /work/tmp
 mkdir -p /work/tmp "$LOG_DIR"
 export JAVA_TOOL_OPTIONS=" -Djava.io.tmpdir=/work/tmp"
