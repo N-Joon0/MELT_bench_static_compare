@@ -25,6 +25,7 @@ import shlex
 import shutil
 import subprocess
 import sys
+import zipfile
 import time
 
 ROOT = os.path.dirname(os.path.abspath(__file__))
@@ -609,6 +610,30 @@ def patch_files(patch_path):
     return sorted(set(files))
 
 
+def arodnap_dist_jars(t, dj):
+    """recipe arodnap.dist_jars_to: copies every jar of pristine/<t> into dj (plain jars flat, jars inside a .nar / .war in dj/<archive name>/); returns the number of jars."""
+    os.makedirs(dj, exist_ok=True)
+    seen = set()
+    def put(sub, name, data):                                # plain jars flat in the dir, jars of an archive in <dir>/<archive name>/ (NiFi nars bundle different versions of the same library: the build script picks the archives it needs)
+        os.makedirs(f"{dj}/{sub}", exist_ok=True)
+        base = os.path.basename(name)
+        out = f"{sub}/{base}" if f"{sub}/{base}" not in seen else f"{sub}/{len(seen)}_{base}"
+        seen.add(out)
+        with open(f"{dj}/{out}", "wb") as fh:
+            fh.write(data)
+    for dp, _, fns in os.walk(f"{ROOT}/pristine/{t}"):
+        for fn in sorted(fns):
+            p = os.path.join(dp, fn)
+            if fn.endswith(".jar"):
+                put(".", fn, open(p, "rb").read())
+            elif fn.endswith((".nar", ".war")):
+                with zipfile.ZipFile(p) as z:
+                    for e in z.namelist():
+                        if e.endswith(".jar"):
+                            put(fn, e, z.read(e))
+    return len(seen)
+
+
 def cmd_arodnap(a):
     """Phase 1 of a tool run (host side, NOT in the target container): copy of src/<t> -> `arodnap repair` in the tool container -> results/<t>/arodnap_<run>/ (patch, report, timing).
     Phase 2 is `evaluate --patch <that patch>`; with --evaluate both run in one go."""
@@ -652,6 +677,9 @@ def cmd_arodnap(a):
     if ex:
         os.makedirs(f"{proj}/{ex['to']}", exist_ok=True)
         run(["tar", "-xzf", f"{ROOT}/{ex['tar']}", "-C", f"{proj}/{ex['to']}", f"--strip-components={ex.get('strip', 0)}", "--wildcards", *([ex["members"]] if isinstance(ex["members"], str) else ex["members"])])
+    if cfg.get("dist_jars_to"):                                  # every jar of the shipped distribution (pristine/<t>), also the jars inside .nar / .war archives, into this dir of the COPY: classpath of a build script that compiles one module with javac
+        n = arodnap_dist_jars(t, f"{proj}/{cfg['dist_jars_to']}")
+        log(f"{t}: {n} distribution jars in {cfg['dist_jars_to']}/ (jars of .nar / .war archives in a subdir per archive)")
     for cf in cfg.get("copy_files", []):                         # host files copied into the COPY's lib dir (e.g. ant.jar)
         os.makedirs(f"{proj}/{cf['to']}", exist_ok=True)
         run(["cp", cf["from"], f"{proj}/{cf['to']}/"])
