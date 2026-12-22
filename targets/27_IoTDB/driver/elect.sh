@@ -1,28 +1,21 @@
 #!/bin/bash
-# 27_IoTDB trigger: one leader change of the ConfigNode group. Freeze the current leader JVM (SIGSTOP) until another ConfigNode becomes leader (its directory fd count rises by 2: ProcedureInfo.load
-# + ProcedureStore.load Files.list streams, IOTDB-5118), then SIGCONT. The current leader = the JVM with the highest directory fd count. Serialised with flock (concurrent sessions queue).
+# 27_IoTDB trigger: one leader change of the ConfigNode group. Freeze the current leader JVM (SIGSTOP) until another ConfigNode is leader and has finished
+# its leader start-up, then SIGCONT. Leader detection = the ConfigNode RPC showConfigNodes (the call behind `show confignodes`, driver/scn.sh):
+# only the leader answers SUCCESS; the new leader counts as started when the remaining follower is Running in its list (its heartbeat service starts after
+# ProcedureManager.shiftExecutor(true), where IOTDB-5118 leaks the Files.list streams). No use of the leaked directory fds. Serialised with flock.
 set -u
 exec 9>/work/trig.lock
 flock 9
-PIDS=$(ps -eo pid,args | awk '/org.apache.iotdb.confignode.service.ConfigNode/ && /[j]ava/ && !/awk/ {print $1}' | sort -n | tr '\n' ' ')
-dirs() { n=0; for f in /proc/$1/fd/*; do [ -d "$f" ] && n=$((n+1)); done; echo $n; }
-declare -A before
-leader=""; best=-1
-for p in $PIDS; do d=$(dirs $p); before[$p]=$d; if [ "$d" -gt "$best" ]; then best=$d; leader=$p; fi; done
-# Ties are possible (an earlier leader keeps its fds): the leader is the JVM recorded by the previous election, the highest directory fd count only seeds the first one.
-if [ -s /work/leader.pid ] && kill -0 "$(cat /work/leader.pid)" 2>/dev/null; then leader=$(cat /work/leader.pid); fi
-[ -n "$leader" ] || { echo "no ConfigNode"; exit 1; }
+PORTS="22277 22287 22297"
+pid_of() { for p in $(ps -eo pid,args | awk '/org.apache.iotdb.confignode.service.ConfigNode/ && /[j]ava/ && !/awk/ {print $1}'); do
+  [ "$(readlink /proc/$p/cwd)" = "/work/cn$(( ($1 - 22277) / 10 + 1 ))" ] && { echo $p; return; }; done; }
+cur=$(bash /scenario/driver/scn.sh 30 - 0 $PORTS) || { echo "no leader answers showConfigNodes: $cur"; exit 1; }
+old=$(echo "$cur" | awk '/^LEADER/ {print $2}')
+leader=$(pid_of $old)
+[ -n "$leader" ] || { echo "no ConfigNode JVM for leader port $old"; exit 1; }
 kill -STOP $leader
-newl=""
-for t in $(seq 1 60); do
-  sleep 1
-  for p in $PIDS; do
-    [ "$p" = "$leader" ] && continue
-    [ "$(dirs $p)" -gt "${before[$p]}" ] && newl=$p
-  done
-  [ -n "$newl" ] && break
-done
+new=$(bash /scenario/driver/scn.sh 60 $old 1 $PORTS); rc=$?
 kill -CONT $leader
 sleep 3
-if [ -n "$newl" ]; then echo "$newl" > /work/leader.pid; echo "election done old=$leader new=$newl"; exit 0; fi
-echo "no new leader within 60 s"; exit 1
+if [ $rc = 0 ]; then nl=$(echo "$new" | awk '/^LEADER/ {print $2}'); echo "$(pid_of $nl)" > /work/leader.pid; echo "election done old=$leader ($old) new=$(pid_of $nl) ($nl)"; exit 0; fi
+echo "no new leader within 60 s: $new"; exit 1
