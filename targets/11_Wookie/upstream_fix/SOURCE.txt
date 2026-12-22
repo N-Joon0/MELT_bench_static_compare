@@ -4,4 +4,3 @@ Upstream fix for the leak of the 11_Wookie upload trigger. fix.patch applies the
 - 57987c7a46 ("Fix to close file resources when finished with", 2012-03-05): WidgetJavascriptSyntaxAnalyzer closes its readers, StartPageProcessor closes its FileWriter.
   https://github.com/apache/wookie/commit/57987c7a46
 Both are exact upstream diffs, applied to 0.9.1-incubating without fuzz.
-Every trigger answers HTTP 500 with and without the fix (the shipped JDT core cannot compile the JSP on JDK 11); the upload and its leak happen before that.
