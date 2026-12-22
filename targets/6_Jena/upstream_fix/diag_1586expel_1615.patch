@@ -1,0 +1,57 @@
+--- a/jena-fuseki2/jena-fuseki-core/src/main/java/org/apache/jena/fuseki/mgt/ActionDatasets.java
++++ b/jena-fuseki2/jena-fuseki-core/src/main/java/org/apache/jena/fuseki/mgt/ActionDatasets.java
+@@ -320,6 +320,10 @@
+             }
+             systemDSG.commit() ;
+             committed = true ;
++            // DIAGNOSTIC ONLY (2026-12-22, not an upstream diff): release the database in-process as JENA-1586's fix does (TDBInternal.expel; DataService.shutdown in the final upstream form)
++            DatasetGraph database = ref.getDataService().getDataset() ;
++            if ( org.apache.jena.tdb2.sys.TDBInternal.isTDB2(database) )
++                org.apache.jena.tdb2.sys.TDBInternal.expel(database) ;
+             ServletOps.success(action) ;
+         } finally { 
+             if ( ! committed ) systemDSG.abort() ; 
+From 199d4f267a70627b6a79f5a3081b37ca88224921 Mon Sep 17 00:00:00 2001
+From: damienobrist <damien@veezoo.com>
+Date: Tue, 9 Oct 2018 14:12:43 +0200
+Subject: [PATCH] JENA-1615: Close file channel when closing a block
+
+This is necessary to release open file descriptors
+---
+ .../java/org/apache/jena/dboe/base/file/BlockAccessBase.java     | 1 +
+ 1 file changed, 1 insertion(+)
+
+diff --git a/jena-db/jena-dboe-base/src/main/java/org/apache/jena/dboe/base/file/BlockAccessBase.java b/jena-db/jena-dboe-base/src/main/java/org/apache/jena/dboe/base/file/BlockAccessBase.java
+index 4b06513403d..d6433e9a26c 100644
+--- a/jena-db/jena-dboe-base/src/main/java/org/apache/jena/dboe/base/file/BlockAccessBase.java
++++ b/jena-db/jena-dboe-base/src/main/java/org/apache/jena/dboe/base/file/BlockAccessBase.java
+@@ -166,6 +166,7 @@ protected final void checkIfClosed() {
+     @Override
+     final public void close() {
+         _close() ;
++        FileLib.close(file);
+         file = null ;
+     }
+ 
+From ce0b865a6e21082037bd3779ea09199b6d1d6c76 Mon Sep 17 00:00:00 2001
+From: damienobrist <damien@veezoo.com>
+Date: Wed, 10 Oct 2018 14:00:07 +0200
+Subject: [PATCH] JENA-1615: Close file state when closing file
+
+This is necessary to release open file descriptors
+---
+ .../org/apache/jena/dboe/trans/data/TransBinaryDataFile.java     | 1 +
+ 1 file changed, 1 insertion(+)
+
+diff --git a/jena-db/jena-dboe-trans-data/src/main/java/org/apache/jena/dboe/trans/data/TransBinaryDataFile.java b/jena-db/jena-dboe-trans-data/src/main/java/org/apache/jena/dboe/trans/data/TransBinaryDataFile.java
+index 027f90564e0..7a9d33b42ac 100644
+--- a/jena-db/jena-dboe-trans-data/src/main/java/org/apache/jena/dboe/trans/data/TransBinaryDataFile.java
++++ b/jena-db/jena-dboe-trans-data/src/main/java/org/apache/jena/dboe/trans/data/TransBinaryDataFile.java
+@@ -217,6 +217,7 @@ public void sync() {
+ 
+     @Override
+     public void close() {
++        stateMgr.close();
+         binFile.close() ;
+     }
+ 
