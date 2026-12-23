@@ -19,6 +19,7 @@ How it works (no Maven, no Ant, no dependency download):
     - "swap_dirs": [relative dirs under /work] (an exploded war that the server runs, for example <tomcat>/webapps/<app>): those directories are used instead of dist.dir.
     - loose classes under .../WEB-INF/classes and .../BOOT-INF/classes of the tree are handled like a jar (compile classpath, replacement, new classes).
     - .nar files of the tree (NiFi): unpacked, their jars are on the classpath and swapped into, a changed .nar is written again (same entry order and compression).
+      Classpath order as NiFi's class loaders resolve (nifi_order): jars outside the nars, then the chain jetty nar -> dependency nars -> the nar of each compiled class, then the other nars.
     - "nested_wars": [paths under /work of .war files inside the tree that the server deploys]: unpacked, their WEB-INF/lib jars and WEB-INF/classes are swapped into and
       placed after the tree's jars on the classpath, a changed war is written again (same entry order and compression). Opt-in, only targets that list it (14_Solr).
   "evaluate_sourcepath": [dirs relative to the source root]: passed to javac as -sourcepath (with -implicit:none) for types the shipped jars lack (constants-only interfaces).
@@ -75,6 +76,61 @@ def choose_files(rec, src_root, variant, patched_dir):
             if not os.path.exists(orig) or read(orig) != read(p):
                 out.append((p, rel))
     return sorted(out, key=lambda x: x[1])
+
+
+def nifi_order(jars, nars, files):
+    """javac classpath order of a NiFi tree as its class loaders resolve a class (parent first): the jars outside the .nar files (lib/, the system class loader),
+    then for each .nar that holds a compiled class its Nar-Dependency-Id chain from the top ancestor down to itself, where a chain without a dependency ends at
+    the jetty nar (NiFi 0.x makes nifi-jetty-bundle the parent of every nar without one), then every other .nar in file-name order.
+    Before (2026-12-23) the nar jars were sorted by their random temporary dir names: NiFi ships servlet-api 2.5 (flume / hadoop nars) and 3.1 (jetty nar), and a
+    patched HandleHttpRequest (getDispatcherType, servlet 3) compiled or not by chance."""
+    nar_of = {}                                      # jar -> nar temp dir
+    for j in jars:
+        for st in nars:
+            if j.startswith(st + "/"):
+                nar_of[j] = st
+    meta = {}                                        # nar temp dir -> (Nar-Id, Nar-Dependency-Id)
+    for st in nars:
+        mf = {}
+        try:
+            with open(f"{st}/META-INF/MANIFEST.MF", encoding="utf-8", errors="replace") as fh:
+                for line in fh:
+                    if ":" in line:
+                        k, v = line.split(":", 1)
+                        mf[k.strip()] = v.strip()
+        except OSError:
+            pass
+        meta[st] = (mf.get("Nar-Id"), mf.get("Nar-Dependency-Id"))
+    by_id = {nid: st for st, (nid, _) in meta.items() if nid}
+    jetty = by_id.get("nifi-jetty-bundle")
+    owners = []
+    for p, _ in files:
+        pkg, cls = package_and_class(p)
+        entry = (pkg.replace(".", "/") + "/" if pkg else "") + cls + ".class"
+        for j in jars:
+            st = nar_of.get(j)
+            if st and st not in owners:
+                try:
+                    with zipfile.ZipFile(j) as z:
+                        if entry in z.namelist():
+                            owners.append(st)
+                except (zipfile.BadZipFile, OSError):
+                    pass
+    order = []
+    for st in owners:
+        chain, cur = [], st
+        while cur and cur not in chain:
+            chain.append(cur)
+            dep = meta[cur][1]
+            cur = by_id.get(dep) if dep else (jetty if cur != jetty else None)
+        for c in reversed(chain):
+            if c not in order:
+                order.append(c)
+    order += sorted((st for st in nars if st not in order), key=lambda st: os.path.basename(nars[st]))
+    rank = {st: i for i, st in enumerate(order)}
+    plain = [j for j in jars if j not in nar_of]
+    in_nars = sorted((j for j in jars if j in nar_of), key=lambda j: (rank[nar_of[j]], j))
+    return plain + in_nars
 
 
 def all_jars(root):
@@ -300,6 +356,8 @@ def main():
             war_jars.append(pj)
     skipped_bad = [j for j in jars + war_jars if j not in pseudo and not readable_zip(j)]   # placeholder / truncated jars of a shipped tree (javac would stop with `zip END header not found`)
     jars = sorted(j for j in jars if j not in skipped_bad) + sorted(j for j in war_jars if j not in skipped_bad)
+    if nars:
+        jars = nifi_order(jars, nars, files)
     idx = index_jars(jars)
     # release: class-file version of the original class of the first file
     pkg, cls = package_and_class(files[0][0])
