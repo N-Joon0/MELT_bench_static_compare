@@ -311,7 +311,14 @@ def main():
     release = min(release, jdk_ver)
     out = tempfile.mkdtemp(prefix="sc_build_", dir="/tmp")
     javac = f"{os.environ.get('JDK_HOME', '/usr/lib/jvm/java-11-openjdk-amd64')}/bin/javac"
-    cmd = [javac, "-nowarn", "-proc:none", "-encoding", "UTF-8", "--release", str(release), "-cp", ":".join(jars + (all_jars(a.extra_libs_dir) if a.extra_libs_dir and os.path.isdir(a.extra_libs_dir) else [])), "-d", out] + [p for p, _ in files]
+    # compile-only jars that the server provides outside the swapped tree (Tomcat's lib/ with servlet-api for a webapp in swap_dirs): on the classpath after the
+    # distribution jars, never indexed, so nothing is swapped into them
+    cp_only = []
+    for d in rec.get("compile_classpath_dirs") or []:
+        if not os.path.isdir(f"/work/{d}"):
+            die(3, f"/work/{d} missing: run `sc.py reset` first (compile_classpath_dirs of recipe.json)")
+        cp_only += [j for j in all_jars(f"/work/{d}") if readable_zip(j)]
+    cmd = [javac, "-nowarn", "-proc:none", "-encoding", "UTF-8", "--release", str(release), "-cp", ":".join(jars + cp_only + (all_jars(a.extra_libs_dir) if a.extra_libs_dir and os.path.isdir(a.extra_libs_dir) else [])), "-d", out] + [p for p, _ in files]
     sp = rec.get("evaluate_sourcepath") or []
     if sp:
         # compile-time types that exist only as source (Derby's constants-only interfaces such as SQLState are inlined by its build and left out of the shipped jars):

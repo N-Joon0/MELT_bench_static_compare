@@ -28,5 +28,8 @@
   "upstream_source_page": "https://github.com/NCEAS/metacat/tree/2.13.0",
   "swap_dirs": [
     "apache-tomcat-9.0.39/webapps/metacat"
+  ],
+  "compile_classpath_dirs": [
+    "apache-tomcat-9.0.39/lib"
   ]
 }
