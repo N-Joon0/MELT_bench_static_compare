@@ -16,7 +16,9 @@ Single steps: up, reset, build, boot, exhaust, stop, status, rm, src-path, list.
 Target = number (6), name (Jena) or directory name (6_Jena).
 """
 import argparse
+import csv
 import datetime
+import glob
 import io
 import json
 import math
@@ -206,7 +208,9 @@ def cmd_reset(a):
 
 def eval_deps_stage(t):
     """Directory of the Maven compile classpath jars of target t (cached in .cache/evaldeps/<t>/jars; resolved once with the same build fixes as the Arodnap run).
-    Used only by the evaluate compile-swap (recipe key evaluate_deps: maven): a patch that touches a file with provided-scope dependencies cannot be compiled from the shipped jars alone."""
+    Used only by the evaluate compile-swap (recipe key evaluate_deps: maven): a patch that touches a file with provided-scope dependencies cannot be compiled from the shipped jars alone.
+    Maven runs in the source root, or in recipe key evaluate_deps_dir (relative to it) when the root has no pom.xml (e.g. 65: src/pom.xml; its module src/core/servicemix-core).
+    In one module dir only dependency:build-classpath runs: `compile` (there for the reactor of a root build) made the old compiler plugin of 65 compile with -source 5, which JDK 17 refuses."""
     base = f"{ROOT}/.cache/evaldeps/{t}"
     stage = f"{base}/jars"
     if os.path.isdir(stage) and os.listdir(stage):
@@ -219,7 +223,10 @@ def eval_deps_stage(t):
     run(["rsync", "-a", src_root_host(t) + "/", f"{base}/src/"])
     prep = f"{ROOT}/targets/{t}/arodnap_prepare.sh"
     pre = "bash /scenario/arodnap_prepare.sh && " if os.path.exists(prep) else ""
-    inner = (f"cd /w && {pre}mvn -B -q -Dmaven.main.skip=true -Dmaven.test.skip=true -Dmaven.antrun.skip=true {margs} compile dependency:build-classpath -Dmdep.outputFile=target/cp.txt "
+    sub = recipe(t).get("evaluate_deps_dir") or "."
+    if not os.path.isfile(f"{base}/src/{sub}/pom.xml"):
+        raise SystemExit(f"{t}: no pom.xml in {sub}/ of the source tree: set recipe.json evaluate_deps_dir to the module directory that has one")
+    inner = (f"cd /w && {pre}cd /w/{shlex.quote(sub)} && mvn -B -q -Dmaven.main.skip=true -Dmaven.test.skip=true -Dmaven.antrun.skip=true {margs} {'compile ' if sub == '.' else ''}dependency:build-classpath -Dmdep.outputFile=target/cp.txt "
              f"-DfailIfNoCompatibleModules=false ; find /w -path '*/target/cp.txt' | xargs cat | tr ':' '\\n' | grep '[.]jar$' | sort -u > /deps/jars.list; wc -l /deps/jars.list")
     dcmd = ["docker", "run", "--rm", "-e", f"JAVA_HOME=/usr/lib/jvm/java-{ac.get('jdk', '17')}-openjdk-amd64", "-v", f"{host_path(base + '/src')}:/w", "-v", f"{host_path(base + '/deps')}:/deps",
             "-v", f"{host_path(ROOT + '/.cache/m2')}:/root/.m2", "-v", f"{host_path(ROOT + '/targets/' + t)}:/scenario:ro", TOOL_IMAGE, "bash", "-c", inner]
@@ -644,6 +651,68 @@ def arodnap_dist_jars(t, dj):
     return len(seen)
 
 
+def arodnap_timings(rdir):
+    """Time per section of one `arodnap repair` run, read from the tool's own out/manifest.json (Arodnap 0.1.0 writes analysis_runs + stage_timings, also when a run fails).
+    No manifest (container killed, crash before the tool writes it): only the newest file under out/ tells how far the run got."""
+    out = f"{rdir}/out"
+    try:
+        m = json.load(open(f"{out}/manifest.json"))
+    except (OSError, ValueError):
+        newest = None
+        for dp, _, fs in os.walk(out):
+            for f in fs:
+                p = os.path.join(dp, f)
+                mt = os.path.getmtime(p)
+                if newest is None or mt > newest[0]:
+                    newest = (mt, os.path.relpath(p, out))
+        res = {"source": "none (no out/manifest.json: run killed or died before Arodnap wrote it)"}
+        if newest:
+            res["last_output"] = newest[1]
+            res["last_output_at"] = datetime.datetime.fromtimestamp(newest[0], datetime.timezone.utc).strftime("%Y-%m-%dT%H:%M:%SZ")
+        return res
+    sections = [{"section": "analysis:" + r.get("label", "?"), "started_at": r.get("started_at"), "completed_at": r.get("completed_at"),
+                 "elapsed_s": round(r.get("elapsed_seconds") or 0, 1), "success": r.get("success")} for r in m.get("analysis_runs", [])]
+    sections += [{"section": s.get("stage", "?"), "started_at": s.get("started_at"), "completed_at": s.get("completed_at"),
+                  "elapsed_s": round(s.get("elapsed_seconds") or 0, 1), "success": s.get("success")} for s in m.get("stage_timings", [])]
+    sections.sort(key=lambda s: s["started_at"] or "")
+    rm = m.get("run_metadata") or {}
+    res = {"source": "out/manifest.json", "tool_elapsed_s": round(rm.get("elapsed_seconds") or 0, 1), "sections": sections}
+    failed = [s["section"] for s in sections if s["success"] is False]
+    if failed:
+        res["failed_section"] = failed[0]
+    return res
+
+
+def cmd_arodnap_timings(a):
+    """Table of the section times of every `arodnap` run in results/ (from summary.json, or from out/manifest.json for runs made before summary.json carried them); --csv FILE also writes one row per section."""
+    rows = []
+    for sj in sorted(glob.glob(f"{ROOT}/results/*/arodnap_*/summary.json")):
+        rdir = os.path.dirname(sj)
+        run_name = os.path.basename(rdir)
+        if run_name.startswith("arodnap_paper") or not os.path.isdir(f"{rdir}/out"):
+            continue                                              # paper pipeline, or an evaluate result (tag arodnap): not a phase 1 run of Arodnap 0.1.0
+        s = json.load(open(sj))
+        if a.target and s.get("target") != resolve(a.target):
+            continue
+        tm = s.get("timings") or arodnap_timings(rdir)
+        rows.append((s.get("target"), run_name, s.get("verdict") or ("exit 0" if s.get("exit") == 0 else f"exit {s.get('exit')}"), s.get("wall_s"), tm))
+    for t, rn, v, wall, tm in rows:
+        print(f"## {t}  {rn}  {v}  wall {wall} s")
+        if not tm.get("sections"):
+            print(f"   {tm['source']}" + (f"; last output {tm.get('last_output')} at {tm.get('last_output_at')}" if tm.get("last_output") else ""))
+            continue
+        for x in tm["sections"]:
+            print(f"   {x['elapsed_s']:>10.1f} s  {x['section']:<34} {'' if x['success'] else 'FAILED'}")
+    if a.csv:
+        with open(a.csv, "w", newline="") as f:
+            w = csv.writer(f)
+            w.writerow(["target", "run", "verdict", "wall_s", "section", "started_at", "completed_at", "elapsed_s", "success"])
+            for t, rn, v, wall, tm in rows:
+                for x in tm.get("sections") or [{"section": "(no manifest)", "started_at": None, "completed_at": tm.get("last_output_at"), "elapsed_s": None, "success": None}]:
+                    w.writerow([t, rn, v, wall, x["section"], x["started_at"], x["completed_at"], x["elapsed_s"], x["success"]])
+        log(f"{len(rows)} run(s) written to {a.csv}")
+
+
 def cmd_arodnap(a):
     """Phase 1 of a tool run (host side, NOT in the target container): copy of src/<t> -> `arodnap repair` in the tool container -> results/<t>/arodnap_<run>/ (patch, report, timing).
     Phase 2 is `evaluate --patch <that patch>`; with --evaluate both run in one go."""
@@ -721,12 +790,15 @@ def cmd_arodnap(a):
     hit = [f for f in leaks if f in touched]
     summary = {"target": t, "tool": f"arodnap {ARODNAP_VERSION}" + (" + MELT ext" if ext_env else "") + (f" [dist {dist_label}]" if dist_label else ""), "jdk": jdk, "exit": r.returncode, "wall_s": wall, "patch": patch if touched else None,
                "patch_files": touched, "leak_files": leaks, "leak_files_patched": hit, "report_json": f"{rdir}/out/report.json" if rep else None}
+    summary["timings"] = arodnap_timings(rdir)                   # time per section (analysis runs, stages) from Arodnap's out/manifest.json; `sc.py arodnap-timings` tabulates all runs
     summary["line"] = f"arodnap exit {r.returncode}, {wall} s, patch touches {len(touched)} file(s), leak file patched: {'yes' if hit else 'no'}"
+    if summary["timings"].get("failed_section"):
+        summary["line"] += f", failed in {summary['timings']['failed_section']}"
     if r.returncode != 0 or not touched:
         # tool failure is a RESULT (decision 2026-12-10): the build fixes of arodnap_prepare.sh / recipe.json are environment fixes, a failure inside the tool is recorded as it is
         why = ""
         try:
-            why = " ".join(l.strip() for l in open(f"{rdir}/arodnap.log") if l.strip())[:300]
+            why = " ".join(l.strip() for l in open(f"{rdir}/arodnap.log") if l.strip() and not l.startswith("Picked up JAVA_TOOL_OPTIONS"))[:300]   # that JVM notice is printed by every JVM of an --ext run and said nothing as the failure text
         except OSError:
             pass
         summary["verdict"] = "FAIL_TOOL" if r.returncode != 0 else "FAIL_NO_PATCH"
@@ -981,6 +1053,10 @@ def main():
     p.add_argument("--ext", action="store_true", help="use the MELT version extension of Arodnap 0.1.0 (third_party/arodnap_ext, built by build.sh): -source/-target instead of --release; recipe arodnap.javac_options as extra javac options. Result is labelled 'arodnap 0.1.0 + MELT ext'")
     p.add_argument("--tag")
     p.set_defaults(f=cmd_arodnap)
+    p = sp.add_parser("arodnap-timings", help="time per section (analysis runs, stages) of every `arodnap` run in results/, from Arodnap's out/manifest.json")
+    p.add_argument("target", nargs="?", help="only this target (default: all)")
+    p.add_argument("--csv", help="also write one row per section to this CSV file")
+    p.set_defaults(f=cmd_arodnap_timings)
     p = sp.add_parser("arodnap-paper", help=f"phase 1 with the PAPER version of Arodnap (artifact code, bestconfig, Java 11, normalized project); result in results/<t>/arodnap_paper_<run>/")
     p.add_argument("target")
     p.add_argument("--timeout", type=float, default=0, help="wall clock limit of the pipeline run in seconds (0 = none)")
