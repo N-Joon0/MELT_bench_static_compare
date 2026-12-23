@@ -17,6 +17,7 @@ Target = number (6), name (Jena) or directory name (6_Jena).
 """
 import argparse
 import datetime
+import io
 import json
 import math
 import os
@@ -629,10 +630,17 @@ def patch_files(patch_path):
 
 
 def arodnap_dist_jars(t, dj):
-    """recipe arodnap.dist_jars_to: copies every jar of pristine/<t> into dj (plain jars flat, jars inside a .nar / .war in dj/<archive name>/); returns the number of jars."""
+    """recipe arodnap.dist_jars_to: copies every readable jar of pristine/<t> into dj (plain jars flat, jars inside a .nar / .war in dj/<archive name>/); returns the number of jars."""
     os.makedirs(dj, exist_ok=True)
     seen = set()
+    skipped = []
     def put(sub, name, data):                                # plain jars flat in the dir, jars of an archive in <dir>/<archive name>/ (NiFi nars bundle different versions of the same library: the build script picks the archives it needs)
+        try:                                                 # placeholder / truncated jars of a shipped tree are left out, as sc_build.py does (javac would stop with `zip END header not found`)
+            with zipfile.ZipFile(io.BytesIO(data)) as z_:
+                z_.namelist()
+        except zipfile.BadZipFile:
+            skipped.append(f"{sub}/{os.path.basename(name)}".lstrip("./"))
+            return
         os.makedirs(f"{dj}/{sub}", exist_ok=True)
         base = os.path.basename(name)
         out = f"{sub}/{base}" if f"{sub}/{base}" not in seen else f"{sub}/{len(seen)}_{base}"
@@ -649,6 +657,8 @@ def arodnap_dist_jars(t, dj):
                     for e in z.namelist():
                         if e.endswith(".jar"):
                             put(fn, e, z.read(e))
+    if skipped:
+        log(f"{t}: dist_jars_to: {len(skipped)} unreadable jar(s) left out: {', '.join(skipped)}")
     return len(seen)
 
 

@@ -27,5 +27,8 @@
   "upstream_source_page": "https://github.com/mapfish/mapfish-print/tree/release/2.1.2 (tarball https://codeload.github.com/mapfish/mapfish-print/tar.gz/refs/tags/release/2.1.2, tag name only, no published checksum ?)",
   "swap_dirs": [
     "apache-tomcat-9.0.98/webapps/print"
+  ],
+  "compile_classpath_dirs": [
+    "apache-tomcat-9.0.98/lib"
   ]
 }
