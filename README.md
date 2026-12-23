@@ -30,6 +30,14 @@ python3 sc.py stop 18
 1. **fetch**: downloads the shipped server and the source of the same version into `.cache/`, `pristine/T/` (never run) and `src/T/`.
 2. **baseline**: boots the server with `nofile 1024`, sends the leak trigger (with the target's sessions) until EMFILE. Run 1 uses the original jars, run 2 (control) the rebuilt, unpatched leak files swapped into the jars; both must reach EMFILE.
    Writes `results/T/reference.json` with `control_verdict` and the fixed trigger budget `budget_triggers` (1.5 x the larger EMFILE count, rounded up to 100).
+
+**What counts as EMFILE (since 2026-12-22, user decision; the same rule as MELT_bench `tuned_leak`).** Only a real EMFILE counts: a note of the patched JDK
+(MELT_bench `tools/jdk-emfile/jdk/<jdk>L`, mounted over the image JDK when the container is created; `SC_EMFILE_JDK_ROOT` overrides the root) or a
+"Too many open files" line in a server log. The EMFILE count is the number of triggers started before the first EMFILE time (earliest note `first_ns`,
+else the time the log line was seen); `result.json` also has `triggers_completed_before_first_emfile` and `onset_source`. A server fd count of
+`fd_limit - 3` is recorded as `fd_first_hit` but no longer ends a run. Before 2026-12-22 it did, and 23 of the reference runs then had stopped on it alone,
+with no real EMFILE observed; all reference runs were redone under the new rule. `sc.py` refuses to run when the container still has the stock JDK
+(older containers: `sc.py rm T --yes && sc.py up T`), and `sc_exhaust.py --criterion real` exits 4 when no measured server JVM uses the patched libjava.
 3. **arodnap**: runs outside the target containers (tool container `sc-arodnap:1`), on a copy of `src/T`; result: a patch or `FAIL_TOOL` / `FAIL_NO_PATCH` (see below).
 4. **evaluate**: patch -> compile the changed files -> swap the classes into the shipped jars -> boot -> send the leak trigger `budget_triggers` times.
 

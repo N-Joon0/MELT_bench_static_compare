@@ -5,8 +5,14 @@ Started by `sc.py exhaust` after boot.sh. Needs only python3 and the container's
   python3 -I /sc/sc_exhaust.py --run NAME [--max-triggers N] [--sessions S] [--fd-limit 1024] [--no-stop-on-emfile] [--max-seconds T]
 
 Trigger kinds (triggers.json "adapter"): http (urllib), exec (command run in this container), sidecar_java (a client JVM per session with the driver in /scenario/driver).
+Criterion (--criterion):
+  real     (used by sc.py since 2026-12-22, user decision: the same EMFILE rule as MELT_bench tuned_leak) only a real EMFILE ends the run: a note of the
+           patched JDK or an EMFILE line in a log. A measured server JVM must load the patched libjava (checked at start, exit 4 otherwise).
+           fd >= fd_limit - slack is still recorded (fd_first_hit) but does not end the run. The onset is counted as in MELT_bench: triggers started
+           (and completed) before the first EMFILE time (earliest note first_ns, else the time the log line was seen); emfile_first_done = triggers started before it.
+  fd       (old rule, before 2026-12-22; still the default of this script so that pipelines started earlier keep their behaviour) the fd signal also ends the run.
 Signals of EMFILE (all recorded, any one ends the run unless --no-stop-on-emfile):
-  fd       the measured server process has >= fd_limit - slack open fds
+  fd       the measured server process has >= fd_limit - slack open fds (ends the run only with criterion fd)
   log      "Too many open files" / EMFILE appears in a new line of a log file under /logs or /work
   note     the EMFILE-note file of a patched JDK (EMFILE_NOTE_FILE=/logs/notes/<run>/emfile_note.<pid>, optional) reports an event
   died     the server process disappeared during the run (recorded, not counted as EMFILE by itself)
@@ -370,18 +376,42 @@ class LogWatcher:
                 self.hits.append({"file": p, "t": time.time(), "line": data[max(0, m.start() - 80):m.end() + 80].decode("utf-8", "replace").replace("\n", " ")})
 
 
-def read_notes(run):
-    tot = 0
+def read_notes(run, detail=False):
+    """Total EMFILE notes of the run (every JVM started with EMFILE_NOTE_FILE); with detail: (total, earliest first_ns, {pid: total})."""
+    tot, first, by_pid = 0, None, {}
     try:
         sys.path.insert(0, SC_DIR)
         from sc_emfile_note import read   # noqa: E402
         for p in glob.glob(f"/logs/notes/{run}/emfile_note.*"):
             r = read(p)
-            if r:
+            if r and r["total"]:
                 tot += r["total"]
+                by_pid[str(r["pid"])] = r["total"]
+                if r["first_ns"] and (first is None or r["first_ns"] < first):
+                    first = r["first_ns"]
     except Exception:
         pass
-    return tot
+    return (tot, first, by_pid) if detail else tot
+
+
+def libjava_of(pid):
+    """Path of the libjava.so a JVM has loaded (from /proc/<pid>/maps), None if not found."""
+    try:
+        with open(f"/proc/{pid}/maps") as f:
+            for line in f:
+                if line.rstrip().endswith("/libjava.so"):
+                    return line.split(None, 5)[-1].strip()
+    except OSError:
+        pass
+    return None
+
+
+def libjava_patched(path):
+    try:
+        with open(path, "rb") as f:
+            return b"EMFILE_NOTE_FILE" in f.read()
+    except OSError:
+        return False
 
 
 # ------------------------------------------------------------------ main
@@ -392,6 +422,7 @@ def main():
     ap.add_argument("--sessions", type=int)
     ap.add_argument("--fd-limit", type=int, default=1024)
     ap.add_argument("--no-stop-on-emfile", action="store_true")
+    ap.add_argument("--criterion", choices=("fd", "real"), default="fd", help="real: only a real EMFILE (JDK note or log line) ends the run (sc.py since 2026-12-22)")
     ap.add_argument("--max-seconds", type=float, default=0)
     ap.add_argument("--sample-interval", type=float, default=0.25)
     ap.add_argument("--settle", type=float, default=5.0, help="seconds to keep sampling after the last trigger")
@@ -408,6 +439,22 @@ def main():
     if not pids0:
         print("no server process found (boot first)", file=sys.stderr)
         sys.exit(3)
+    real = a.criterion == "real"
+    jvm_check = {}
+    if real:
+        for p in pids0:
+            lj, via = libjava_of(p), "maps"
+            if not lj:          # /proc/<pid>/maps unreadable (server runs as another user, no SYS_PTRACE: 24_CrateDB): the JDK of the java binary on the command line
+                argv0 = (cmdlines().get(p) or "").split(" ")[0]
+                if argv0.endswith("/bin/java"):
+                    lj, via = os.path.realpath(os.path.dirname(os.path.dirname(argv0)) + "/lib/libjava.so"), "cmdline"
+            jvm_check[str(p)] = {"libjava": lj, "via": via, "patched": bool(lj) and libjava_patched(lj)}
+        if not os.environ.get("EMFILE_NOTE_FILE") or not any(v["patched"] for v in jvm_check.values()):
+            msg = f"criterion real: EMFILE_NOTE_FILE={os.environ.get('EMFILE_NOTE_FILE')!r}; no measured server JVM with the patched libjava (EMFILE note): {jvm_check}"
+            print(msg, file=sys.stderr)
+            json.dump({"run": a.run, "error": "stock_jdk", "message": msg, "jvm_check": jvm_check}, open(f"{run_dir}/result.json", "w"), indent=1)
+            sys.exit(4)
+    starts, dones = [], []    # time_ns of every trigger start / completion: onset count against the first EMFILE time, as MELT_bench tuned_leak
     watcher = LogWatcher(run_dir)
     state = {"sent": 0, "done": 0, "ok": 0, "fail": 0, "kinds": {}, "stop": False, "signal": None, "signal_at": None, "pids": list(pids0), "first_hit": None}
     per_trigger = []          # (triggers completed, fds of the busiest measured process) read right after every trigger: exact, unlike the 1 s samples
@@ -430,18 +477,20 @@ def main():
                     break
                 state["sent"] += 1
                 n = state["sent"]
+                starts.append(time.time_ns())
             try:
                 res = ad.send(str(n))
             except Exception as e:
                 res = f"exc {type(e).__name__}: {str(e)[:150]}"
             peak = max((c for c in (count_fds(p) for p in state["pids"]) if c is not None), default=None)
             with lock:
+                dones.append(time.time_ns())
                 state["done"] += 1
                 if peak is not None:
                     per_trigger.append((state["done"], peak))
                     if peak >= a.fd_limit - FD_SLACK and state["first_hit"] is None:
                         state["first_hit"] = {"done": state["done"], "sent": state["sent"], "t": round(time.time() - t_start, 3), "fd": peak}
-                        if not a.no_stop_on_emfile:
+                        if not a.no_stop_on_emfile and not real:
                             state["stop"] = True
                 if res == "ok":
                     state["ok"] += 1
@@ -479,7 +528,7 @@ def main():
         watcher.scan()
         note_total = read_notes(a.run)
         sig = None
-        if fds and max(fds.values()) >= a.fd_limit - FD_SLACK:
+        if fds and max(fds.values()) >= a.fd_limit - FD_SLACK and not real:
             sig = "fd"
         if watcher.hits:
             sig = "log" if sig is None else sig + "+log"
@@ -520,11 +569,25 @@ def main():
         den = sum((x - mx) ** 2 for x in xs)
         slope = sum((x - mx) * (y - my) for x, y in zip(xs, ys)) / den if den else None
     first_fd = series[0][2] if series else None
+    if real:
+        note_total, note_first_ns, note_by_pid = read_notes(a.run, detail=True)
+        log_ns = int(watcher.hits[0]["t"] * 1e9) if watcher.hits else None
+        first_ns, src = (note_first_ns, "jdk_note") if note_first_ns else (log_ns, "log") if log_ns else (None, None)
+        if first_ns and log_ns and log_ns < first_ns:
+            first_ns, src = log_ns, "log"
+        started_before = sum(1 for t in starts if t < first_ns) if first_ns else None
+        completed_before = sum(1 for t in dones if t < first_ns) if first_ns else None
+        emfile = {"emfile_reached": first_ns is not None, "emfile_signal": state["signal"], "emfile_at": state["signal_at"],
+                  "emfile_first_done": started_before, "triggers_started_before_first_emfile": started_before,
+                  "triggers_completed_before_first_emfile": completed_before, "onset_source": src,
+                  "first_emfile_s": round(first_ns / 1e9 - t_start, 3) if first_ns else None, "note_by_pid": note_by_pid, "jvm_check": jvm_check}
+    else:
+        emfile = {"emfile_reached": state["signal"] is not None or state["first_hit"] is not None, "emfile_signal": state["signal"] or ("fd" if state["first_hit"] else None),
+                  "emfile_at": state["signal_at"], "emfile_first_done": (state["first_hit"] or {}).get("done") or (state["signal_at"] or {}).get("done")}
     result = {
-        "run": a.run, "target": rec["name"], "adapter": trig["adapter"], "sessions": sessions, "max_triggers": max_trig, "fd_limit": a.fd_limit,
+        "run": a.run, "criterion": a.criterion, "target": rec["name"], "adapter": trig["adapter"], "sessions": sessions, "max_triggers": max_trig, "fd_limit": a.fd_limit,
         "triggers_sent": state["sent"], "triggers_completed": state["done"], "triggers_ok": state["ok"], "triggers_failed": state["fail"], "failure_kinds": state["kinds"],
-        "emfile_reached": state["signal"] is not None or state["first_hit"] is not None, "emfile_signal": state["signal"] or ("fd" if state["first_hit"] else None),
-        "emfile_at": state["signal_at"], "emfile_first_done": (state["first_hit"] or {}).get("done") or (state["signal_at"] or {}).get("done"), "fd_first_hit": state["first_hit"],
+        **emfile, "fd_first_hit": state["first_hit"],
         "log_hits": watcher.hits[:3], "note_events": read_notes(a.run),
         "server_died": died, "server_alive_at_end": bool(end_pids),
         "fd_first_sample": first_fd, "fd_max_single_process": max_fd, "fd_end_total": end_fd,

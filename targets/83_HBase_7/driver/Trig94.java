@@ -6,10 +6,11 @@ import java.io.*;
 import java.nio.file.*;
 import java.util.*;
 
-// usage: java Trig94.java prep | trigger <i>
+// usage: java Trig94.java prep | trigger <i> [n]
 //  prep: pick the 2nd store file of table t1 as victim, save a good copy (/work/victim.good) and its path (/work/victim.path)
 //  trigger: disable t1 (closes the region), corrupt the victim file (last 128 bytes zeroed), enable t1 asynchronously (RegionServer runs Store.loadStoreFiles,
-//           the corrupt file throws, the master re-assigns at once), restore the victim as soon as the first "Failed open of region" line shows up in the
+//           the corrupt file throws, the master re-assigns at once and every failed attempt leaks the readers again), restore the victim as soon as
+//           n (default 1) "Failed open of region" lines have shown up in the
 //           server log, wait until the table is available. Prints the number of failed region opens seen during the trigger.
 public class Trig94 {
   static long off = 0;
@@ -51,7 +52,8 @@ public class Trig94 {
     ad.enableTableAsync(Bytes.toBytes("t1"));
     int failed = 0;
     long t0 = System.currentTimeMillis();
-    while (failed == 0 && System.currentTimeMillis() - t0 < 15000) { failed += countNew(log); if (failed == 0) Thread.sleep(1); }
+    int want = a.length > 2 ? Integer.parseInt(a[2]) : 1;
+    while (failed < want && System.currentTimeMillis() - t0 < 15000L * want) { failed += countNew(log); if (failed < want) Thread.sleep(1); }
     Files.copy(Paths.get("/work/victim.good"), Paths.get(victim), StandardCopyOption.REPLACE_EXISTING);
     t0 = System.currentTimeMillis();
     while (!ad.isTableAvailable(Bytes.toBytes("t1")) && System.currentTimeMillis() - t0 < 30000) { Thread.sleep(100); }
