@@ -1,12 +1,17 @@
 #!/bin/bash
-# 20_Flume_2 prepare (inside the container, after the health check, before any trigger): push the node config tail("/work/tail/t.log") -> null through the flume shell and wait until the node has
-# applied it, then wait until the JVM start-up is over (young GC count stable for 15 s): the Cleaner closes the leaked fds at every collection.
+# 20_Flume_2 prepare (inside the container, after the health check, before any trigger): push the node config multitail(/work/tail/t.log, t1.log .. t<NT-1>.log) -> null through the flume shell
+# and wait until the node has applied it, then wait until the JVM start-up is over (young GC count stable for 15 s): the Cleaner closes the leaked fds at every collection.
+# NT files: trigger.sh rotates every /work/tail/t*.log, so one trigger leaks NT fds through the same TailSource.Cursor path (multitail = one TailSource with NT cursors).
+# With one file (tail) the leak was about 0.5 fd/s against young GCs 400-1000 s apart, and BASE did not reach EMFILE reliably.
 set -u
+NT=10
+SRC='"/work/tail/t.log"'
+for i in $(seq 1 $((NT-1))); do echo "initial line" > /work/tail/t$i.log; SRC="$SRC, \"/work/tail/t$i.log\""; done
 OUT=/logs/node.out
 ok=no
 for k in $(seq 1 30); do
   N0=$(grep -c "Node config sucessfully set" $OUT)
-  bash /scenario/shell.sh "exec config agent1 'tail(\"/work/tail/t.log\")' 'null'" > /work/tmp/cfg0.out 2>&1
+  bash /scenario/shell.sh "exec config agent1 'multitail($SRC)' 'null'" > /work/tmp/cfg0.out 2>&1
   for t in $(seq 1 30); do [ "$(grep -c "Node config sucessfully set" $OUT)" -gt "$N0" ] && { ok=yes; break; }; sleep 0.5; done
   [ "$ok" = yes ] && break
   sleep 2

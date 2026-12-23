@@ -1,4 +1,4 @@
-{"_comment": "20_Flume_2 (FLUME-248): one trigger = one log rotation of the file the node tails (trigger.sh I inside the target container); the node keeps the file descriptor of every rotated (deleted) file open (survey 1 fd per trigger, 20 of 20).",
+{"_comment": "20_Flume_2 (FLUME-248): one trigger = one log rotation of the file the node tails (trigger.sh I inside the target container); the node keeps the file descriptor of every rotated (deleted) file open (survey 1 fd per trigger, 20 of 20). Since 2026-12-23 the node tails 10 files in one multitail source (prepare.sh) and the trigger rotates all of them, 10 fds per trigger through the same TailSource.Cursor path: with one file the young GC (Cleaner) closed the fds before BASE reached EMFILE.",
  "triggers": [
   {"id": "leak_log_rotation", "group": "leak", "adapter": "exec", "timeout_s": 60, "events_per_trigger": 1,
    "spec": {"ok_exit": [0], "cmd": ["bash", "/scenario/trigger.sh", "{unique}"]}}
