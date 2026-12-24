@@ -24,5 +24,9 @@
     "fd_limit": 1024,
     "measure_cmdline_contains": null
   },
-  "upstream_source_page": "https://github.com/cloudera/flume/tree/v0.9.1 (no checksum published for the CDH tarball: sha512 computed in the MELT_bench survey; the tag archive sha512 computed there is a3e6ea239c816de6fa00a8ba7104d3baddb5171a73ea071491c3d33881c588c0eb4c0ea1f94c8d9e3e65dd1de6286fb43843b4ee64e1f9ac81fb9ca2f748417d, and FlushingSequenceFileWriter.java of the CDH tarball is identical to the tag file)"
+  "upstream_source_page": "https://github.com/cloudera/flume/tree/v0.9.1 (no checksum published for the CDH tarball: sha512 computed in the MELT_bench survey; the tag archive sha512 computed there is a3e6ea239c816de6fa00a8ba7104d3baddb5171a73ea071491c3d33881c588c0eb4c0ea1f94c8d9e3e65dd1de6286fb43843b4ee64e1f9ac81fb9ca2f748417d, and FlushingSequenceFileWriter.java of the CDH tarball is identical to the tag file)",
+  "arodnap": {
+    "jdk": "17",
+    "module_build": {}
+  }
 }

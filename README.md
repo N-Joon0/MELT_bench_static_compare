@@ -60,6 +60,16 @@ with no real EMFILE observed; all reference runs were redone under the new rule.
 
 `evaluate` takes any tool's patch: `--patch FILE` (unified diff relative to the source root, `python3 sc.py src-path T` prints it) or `--patched-dir DIR`. `--max-triggers N` replaces the budget.
 
+## Running everything: `sc.py pipeline`
+`python3 sc.py pipeline [T ...] -j 4 --jobs-arodnap 4` runs, for every target that has an Arodnap input and is not on hold (or the targets named):
+baseline (skipped when `reference.json` already uses the current EMFILE rule) -> oracle (upstream fix) -> evaluate of the Arodnap patch, while
+`sc.py arodnap T --ext` runs at the same time in its own pool (it does not use the target container). `-j` = targets whose target-side steps run at
+the same time (one container per target, its steps in order); `--jobs-arodnap` = Arodnap runs at the same time (64 GiB heap each).
+`--arodnap-timeout` (default 12 h; heap 64 GiB per JVM, `DEFAULT_XMX`) stops a run as `FAIL_TOOL` (timeout), `--arodnap-cpus` caps each tool container.
+State per target in `results/T/pipeline.json`: a rerun skips finished steps (`--redo STEP` repeats one; a new baseline makes oracle and evaluate stale).
+`--steps` limits the steps, `--require-oracle` evaluates only where the oracle passed, `--dry-run` shows the plan. Logs: `logs/pipeline/<run>/T.<step>.log`;
+the summary table: `results/pipeline_<run>.md` / `.csv` (again any time: `sc.py pipeline-report`).
+
 ## Arodnap
 - `--ext` = upstream typetools/arodnap v0.1.0 plus `third_party/arodnap_ext/MELT_ext.diff` (JDK 11/17/21 compatibility only). Heap `-Xmx64g`, no time limit.
 - Fixes that only make a project build (JDK, pom edits) are allowed, on the **copy** only: `targets/T/arodnap_prepare.sh` and the recipe key `arodnap` (`jdk`, `args`); write them down in `targets/STATUS.md`.
@@ -68,7 +78,10 @@ with no real EMFILE observed; all reference runs were redone under the new rule.
   distribution (`lib_dist/`, jars of `.nar` / `.war` in a subdir each) plus `fetch_jars`, compile-only jars the distribution lacks, pinned by Maven
   coordinate and sha1 and downloaded into `.cache/jars/` (no jar file is in the repository). Optional keys: `modules`, `cp_front`, `cp_back` (classpath
   order, e.g. shaded fat jars last), `nifi_owner` (NiFi class-loader order), `release` (default 11) or `source` (`-source/-target` instead of
-  `--release`) with `javac_args` (e.g. `--add-exports=java.base/sun.nio.ch=ALL-UNNAMED` for code that uses JDK internals). The module of a leak file is
+  `--release`) with `javac_args` (e.g. `--add-exports=java.base/sun.nio.ch=ALL-UNNAMED` for code that uses JDK internals). `stub_packages` (packages
+  that get an empty stub class on the classpath, for an unused on-demand import of a package with no classes; `--stub-package`), `processor_path`
+  (annotation processor jars such as Lombok instead of `-proc:none`; `--processor-path`). Jars nested in a Spring Boot jar (`BOOT-INF/lib`, and
+  `BOOT-INF/classes` as one jar) go to `<dist>/<jar>_BOOT-INF/`. The module of a leak file is
   its directory minus the path of its `package` declaration. A jar outside Maven Central: `"url"` instead of `"maven"` (`arodnap-input --jar-url`).
   Make and test it with `sc.py arodnap-input T [--jar G:A:V ...] [--front ...] [--back ...] --check` (lists the missing packages of a failed build); `--write`
   puts the key into `recipe.json`.

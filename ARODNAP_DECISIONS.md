@@ -88,13 +88,25 @@ cannot be compiled there. The leak module is always compiled whole (no narrower 
 | 63_Derby | Derby 10.8 `java/drda` | leak module + `java/engine` + `java/shared`, `tools/java/*.jar`, `--release 8` | Engine classes implement `java.sql` at the JDBC level Derby builds them against (JDBC 3 stubs, old JDKs); javac of JDK 17+ sees JDBC 4.1+ (`getObject(String,Class)`, `getParentLogger()`, `setNClob`...) and `--release` does not let the classpath replace `java.sql`. (osgi, xalan, generated `derbyPreBuild` would be solvable; this is not.) |
 | 68_Derby_2 | Derby 10.4 `java/engine` | same as 63 | same as 63 |
 | 69_Derby_3 | Derby 10.2 `java/engine` | same as 63 | same as 63 |
+| 21_Metacat | Metacat 2.13 `src` | default module build; `--release 8` | One error, `util/SystemUtil.java` imports `com.sun.net.ssl.HttpsURLConnection` (removed in Java 9); `--release 8` hides `com.sun.*` as well. (Not yet a recipe hold: no `arodnap` key.) |
+| 74_Hive | Hive 3.1.2 `llap-server/src/java` | default module build; `--release 8` + Guava 19 first | `sun.misc.Cleaner` (removed in Java 9) in `SimpleAllocator`; `--release 8` also hides `com.sun.jdi`. Guava `Stopwatch.createUnstarted()` is only a class-path order issue. (No `arodnap` key.) |
 
 **Related, but not holds:**
 - 34_SirixDB: the module compiles (JDK 25, `--release 25`, tool image has JDK 25 since 2026-12-24), so Arodnap runs; it fails at once in WPI iteration 1
   (`FAIL_TOOL`): the JavaParser inside the Checker Framework's ajava inference rejects Java 22 syntax (`'_' is a reserved keyword`). Running the plain
   Resource Leak Checker there also ends with internal errors on `MethodHandle.invokeExact` (signature-polymorphic call seen as varargs). A tool result, not a hold.
-- 15_Flume: the source tree has a dangling symlink (`webapps -> build/webapps`) that made the earlier Arodnap run fail before analysis; module build not tried yet.
-- 21_Metacat, 74_Hive: on hold by user decision (build input not settled: 21's project build lacks axis and other jars); module build not tried yet.
+- 13_ActiveMQ, 15_Flume, 20_Flume_2: the default module build compiles (44 / 288 / 289 sources); recipe keys added 2026-12-24. (15's dangling
+  `webapps` symlink only broke the earlier project-build run.)
+- 12_Cassandra: the distribution lacks the optional Hadoop / Pig / JNA jars (versions pinned from its `build.xml`), and
+  `cql3/statements/SchemaAlteringStatement.java` has an unused `import org.apache.cassandra.db.migration.*;` of a package that has no classes left
+  in 1.1.4 (only the generated subpackage `avro`): javac 9+ rejects that, the javac of the original build did not. `module_build.stub_packages`
+  puts an empty package-private interface of that package on the classpath (class file written by sc.py, never compiled, so Arodnap does not see
+  it); the 547 sources compile unchanged.
+- 50_Defold: the distribution is a Spring Boot jar (dependency jars in `BOOT-INF/lib`, generated `Version` class in `BOOT-INF/classes`, Java 25
+  class files); sc.py now unpacks both, JDK 25 `--release 25`. One class (`DefoldSdkServiceConfiguration`, not the leak file) uses Lombok, so the
+  build runs the Lombok processor (`module_build.processor_path`) and compiles. Arodnap then stops at once: "The build uses Lombok ... Lombok
+  projects are not supported yet" (`FAIL_TOOL`, a tool limitation; recorded as the result). Delombok of that file would be the only way around
+  it, and it changes the analysed source: not done.
 
 **Input side, for the targets that do run** (see README, section Arodnap): targets whose project build cannot run use `arodnap.module_build`
 (26 targets on 2026-12-24); 8 targets use their project build (`arodnap.args` / `arodnap_prepare.sh`). Jars the distribution lacks are pinned by Maven

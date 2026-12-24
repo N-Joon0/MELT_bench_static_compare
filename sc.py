@@ -14,6 +14,7 @@ Typical use (see README.md):
   sc.py evaluate 6 --patched-dir DIR              patched source -> compile -> swap -> same scenario -> PASS when EMFILE does not occur and the fd growth is gone
   sc.py jdk-emfile                                download, patch and build the EMFILE-note JDKs once (tools/jdk-emfile/jdk/<v>L)
   sc.py arodnap-input 22 --jar G:A:V --check      Arodnap build input of a module-build target (recipe arodnap.module_build), with a build test
+  sc.py pipeline -j 4 --jobs-arodnap 4            baseline -> oracle -> evaluate of the Arodnap patch for every ready target, Arodnap in parallel (resumable)
 Single steps: up, reset, build, boot, exhaust, stop, status, rm, src-path, list.
 Target = number (6), name (Jena) or directory name (6_Jena).
 """
@@ -31,6 +32,7 @@ import shutil
 import subprocess
 import sys
 import zipfile
+import threading
 import time
 
 ROOT = os.path.dirname(os.path.abspath(__file__))
@@ -702,7 +704,7 @@ def patch_files(patch_path):
 
 
 def arodnap_dist_jars(t, dj):
-    """recipe arodnap.dist_jars_to: copies every readable jar of pristine/<t> into dj (plain jars flat, jars inside a .nar / .war in dj/<archive name>/); returns the number of jars."""
+    """recipe arodnap.dist_jars_to: copies every readable jar of pristine/<t> into dj (plain jars flat, jars inside a .nar / .war / Spring Boot jar (BOOT-INF/lib) in dj/<archive name>/); returns the number of jars."""
     os.makedirs(dj, exist_ok=True)
     seen = set()
     skipped = []
@@ -724,6 +726,20 @@ def arodnap_dist_jars(t, dj):
             p = os.path.join(dp, fn)
             if fn.endswith(".jar"):
                 put(".", fn, open(p, "rb").read())
+                try:                                         # Spring Boot fat jar: its dependency jars are nested in BOOT-INF/lib/ (not on a classpath as such)
+                    with zipfile.ZipFile(p) as z:
+                        for e in z.namelist():
+                            if e.startswith("BOOT-INF/lib/") and e.endswith(".jar"):
+                                put(fn[:-4] + "_BOOT-INF", e, z.read(e))
+                        cls = [e for e in z.namelist() if e.startswith("BOOT-INF/classes/") and not e.endswith("/")]
+                        if cls:                              # the application's own classes (also classes its build generates, e.g. a Version class) as a plain jar
+                            buf = io.BytesIO()
+                            with zipfile.ZipFile(buf, "w") as zo:
+                                for e in cls:
+                                    zo.writestr(e[len("BOOT-INF/classes/"):], z.read(e))
+                            put(fn[:-4] + "_BOOT-INF", "BOOT-INF-classes.jar", buf.getvalue())
+                except zipfile.BadZipFile:
+                    pass
             elif fn.endswith((".nar", ".war")):
                 with zipfile.ZipFile(p) as z:
                     for e in z.namelist():
@@ -878,9 +894,25 @@ def nifi_front(t, owner, dj):
     return [f"{dj}/*.jar"] + [f"{dj}/{meta[c][0]}/*.jar" for c in reversed(chain) if c in meta]
 
 
+def stub_package_jar(path, packages):
+    """Jar with one empty package-private interface per package (class file written directly, no javac: Arodnap would analyse a javac run).
+    For an unused on-demand import of a package that has no classes left (javac 9+ rejects it; the javac of the original build did not)."""
+    import struct, zipfile
+    def utf8(x):
+        b = x.encode()
+        return b"\x01" + struct.pack(">H", len(b)) + b
+    with zipfile.ZipFile(path, "w") as z:
+        for pkg in packages:
+            name = pkg.replace(".", "/") + "/ScPackageStub"
+            cp = b"\x07\x00\x02" + utf8(name) + b"\x07\x00\x04" + utf8("java/lang/Object")
+            cls = (b"\xca\xfe\xba\xbe" + struct.pack(">HHH", 0, 52, 5) + cp +
+                   struct.pack(">HHHHHHH", 0x0600, 1, 3, 0, 0, 0, 0))   # interface abstract; this #1, super #3; no interfaces, fields, methods, attributes
+            z.writestr(name + ".class", cls)
+
+
 def module_build_sh(t, mb, dj):
     """build.sh for recipe arodnap.module_build: javac of the WHOLE module(s) of the leak files (no narrower scope), classpath in a fixed order:
-    cp_front, lib_extra/ (fetch_jars), <dj>/*.jar, <dj>/<archive>/*.jar (jars of .nar / .war), cp_back last; a jar is listed once."""
+    cp_front, lib_extra/ (fetch_jars), <dj>/*.jar, <dj>/<archive>/*.jar (jars of .nar / .war), cp_back, lib_stubs/sc_stubs.jar (stub_packages) last; a jar is listed once."""
     mods = mb.get("modules") or sorted({module_of(lf, t) for lf in recipe(t)["leak_files"]})
     front = list(mb.get("cp_front", [])) + (nifi_front(t, mb["nifi_owner"], dj) if mb.get("nifi_owner") else [])
     back = list(mb.get("cp_back", []))
@@ -888,6 +920,8 @@ def module_build_sh(t, mb, dj):
     # language level: --release N (default 11; checks the API of N), or with "source": N  -source N -target N against the JDK's own classes, which javac_args such as
     # --add-exports java.base/sun.nio.ch=ALL-UNNAMED need (code that uses JDK internals; --release refuses those options)
     level = f"-source {int(mb['source'])} -target {int(mb['source'])}" if mb.get("source") else f"--release {int(mb.get('release', 11))}"
+    # annotation processors: none, unless processor_path names jars (globs relative to the copy) whose processors the code needs, e.g. Lombok's generated getters
+    proc = ("-processorpath \"$(ls " + q(mb["processor_path"]) + " | paste -sd:)\"") if mb.get("processor_path") else "-proc:none"
     return f"""#!/bin/bash
 # Generated by sc.py from targets/{t}/recipe.json arodnap.module_build (do not edit here): javac of the whole module {q(mods)}.
 set -e
@@ -903,8 +937,9 @@ add lib_extra/*.jar
 addnb {dj}/*.jar
 addnb {dj}/*/*.jar
 add "${{BACK[@]}}"
+add lib_stubs/sc_stubs.jar
 echo "build.sh: $(wc -l < srcs.list) sources, $(echo "$CP" | tr ':' '\\n' | grep -c .) classpath jars"
-javac {level} {q(shlex.quote(x) for x in mb.get('javac_args', []))} -nowarn -encoding UTF-8 -proc:none -Xmaxerrs 5000 -d out_classes -cp "$CP" @srcs.list
+javac {level} {q(shlex.quote(x) for x in mb.get('javac_args', []))} -nowarn -encoding UTF-8 {proc} -Xmaxerrs 5000 -d out_classes -cp "$CP" @srcs.list
 """
 
 
@@ -927,6 +962,10 @@ def arodnap_prepare_copy(t, proj, cfg=None):
         os.makedirs(f"{proj}/lib_extra", exist_ok=True)
         for spec in mb.get("fetch_jars", []):
             shutil.copy2(fetch_jar(spec), f"{proj}/lib_extra/")
+        if mb.get("stub_packages"):
+            os.makedirs(f"{proj}/lib_stubs", exist_ok=True)
+            stub_package_jar(f"{proj}/lib_stubs/sc_stubs.jar", mb["stub_packages"])
+            log(f"{t}: module_build: stub classes for {', '.join(mb['stub_packages'])} in lib_stubs/sc_stubs.jar")
         with open(f"{proj}/build.sh", "w") as f:
             f.write(module_build_sh(t, mb, dj))
         os.chmod(f"{proj}/build.sh", 0o755)
@@ -977,6 +1016,10 @@ def cmd_arodnap_input(a):
         mb.pop("release", None)
     if a.javac_arg is not None:
         mb["javac_args"] = a.javac_arg
+    if a.stub_package is not None:
+        mb["stub_packages"] = a.stub_package
+    if a.processor_path is not None:
+        mb["processor_path"] = a.processor_path
     new = {"jdk": str(a.jdk or cur.get("jdk", "17"))}
     new.update({k: v for k, v in cur.items() if k not in ("jdk", "module_build", "build_cmd", "dist_jars_to", "copy_files", "args")})
     new["module_build"] = mb
@@ -1071,15 +1114,21 @@ def cmd_arodnap(a):
     prep = f"{ROOT}/targets/{t}/arodnap_prepare.sh"            # build fixes on the COPY (a flag or dependency the JDK 17 build needs); runs in /w before the tool, src/<t> is untouched
     if os.path.exists(prep):
         inner = "cd /w && bash /scenario/arodnap_prepare.sh && " + inner
-    cmd = ["docker", "run", "--rm", "--name", cn, "--init", "-e", f"JAVA_HOME=/usr/lib/jvm/java-{jdk}-openjdk-amd64",
+    cmd = ["docker", "run", "--rm", "--name", cn, "--init", *(["--cpus", str(a.cpus)] if getattr(a, "cpus", None) else []), "-e", f"JAVA_HOME=/usr/lib/jvm/java-{jdk}-openjdk-amd64",
            "-e", f"PATH=/usr/lib/jvm/java-{jdk}-openjdk-amd64/bin:/usr/local/sbin:/usr/local/bin:/usr/sbin:/usr/bin:/sbin:/bin",   # the Checker Framework launcher starts a bare `javac` from PATH: without this it was the image's JDK 21 whatever JAVA_HOME said (found 2026-12-14, 82)
            *ext_env,
            "-v", f"{host_path(proj)}:/w", "-v", f"{host_path(rdir + '/out')}:/out", "-v", f"{host_path(home)}:/opt/arodnap:ro",
            "-v", f"{host_path(ROOT + '/.cache/m2')}:/root/.m2", "-v", f"{host_path(ROOT + '/.cache/gradle')}:/root/.gradle", "-v", f"{host_path(ROOT + '/targets/' + t)}:/scenario:ro", TOOL_IMAGE, "bash", "-c", inner]
     log(f"{t}: arodnap repair (JDK {jdk}); log {rdir}/arodnap.log")
     t0 = time.time()
+    timed_out = False
     with open(f"{rdir}/arodnap.log", "w") as lf:
-        r = subprocess.run(cmd, stdout=lf, stderr=subprocess.STDOUT, timeout=a.timeout or None)
+        try:
+            r = subprocess.run(cmd, stdout=lf, stderr=subprocess.STDOUT, timeout=a.timeout or None)
+        except subprocess.TimeoutExpired:                       # the docker client is killed, the container is not: remove it, record the run as a tool failure
+            run(["docker", "rm", "-f", cn], check=False)
+            timed_out = True
+            r = subprocess.CompletedProcess(cmd, 124)
     wall = round(time.time() - t0, 1)
     patch = f"{rdir}/out/patches/arodnap.patch"
     rep = {}
@@ -1101,6 +1150,9 @@ def cmd_arodnap(a):
             why = " ".join(l.strip() for l in open(f"{rdir}/arodnap.log") if l.strip() and not l.startswith("Picked up JAVA_TOOL_OPTIONS"))[:300]   # that JVM notice is printed by every JVM of an --ext run and said nothing as the failure text
         except OSError:
             pass
+        if timed_out:
+            why = f"timeout: stopped after --timeout {a.timeout:g} s; " + why
+            summary["timeout_s"] = a.timeout
         summary["verdict"] = "FAIL_TOOL" if r.returncode != 0 else "FAIL_NO_PATCH"
         summary["tool_failure"] = why
         summary["line"] = f"{summary['verdict']}: {summary['line']}; {why[:160]}"
@@ -1291,6 +1343,366 @@ def cmd_arodnap_paper(a):
         cmd_evaluate(a)
 
 
+# ------------------------------------------------------------------ pipeline: baseline -> oracle -> (arodnap in parallel) -> evaluate, for many targets
+
+PIPE_STEPS = ("baseline", "oracle", "arodnap", "evaluate")
+
+
+def pipeline_select(a):
+    """Targets of a pipeline run and the ones left out with the reason: no Arodnap input, arodnap.hold, not fetched, --exclude."""
+    ts = [resolve(x) for x in a.targets] if a.targets else targets()
+    excl = {resolve(x) for x in (a.exclude or [])}
+    run_ts, out = [], {}
+    for t in ts:
+        ac = recipe(t).get("arodnap")
+        if t in excl:
+            out[t] = "--exclude"
+        elif not ac:
+            out[t] = "no Arodnap input (recipe.json has no arodnap key)"
+        elif ac.get("hold"):
+            out[t] = "arodnap.hold: " + ac["hold"][:110]
+        elif not os.path.isdir(f"{ROOT}/pristine/{t}") or not os.path.isdir(f"{ROOT}/src/{t}"):
+            out[t] = "not fetched (sc.py fetch)"
+        else:
+            run_ts.append(t)
+    return run_ts, out
+
+
+class PipelineState:
+    """results/<t>/pipeline.json: status of each step of the last pipeline runs of a target (resume: finished steps are skipped)."""
+    lock = threading.Lock()
+
+    def __init__(self, t):
+        self.t = t
+        self.path = f"{ROOT}/results/{t}/pipeline.json"
+
+    def load(self):
+        try:
+            return json.load(open(self.path))
+        except (OSError, ValueError):
+            return {"target": self.t, "steps": {}}
+
+    def get(self, step):
+        with PipelineState.lock:
+            return self.load()["steps"].get(step) or {}
+
+    def set(self, step, **kw):
+        with PipelineState.lock:                                  # re-read under the lock: the target thread and the Arodnap thread of one target both write (an older copy overwrote steps)
+            self.d = self.load()
+            kw["at"] = datetime.datetime.now().strftime("%Y-%m-%d %H:%M:%S")
+            self.d["steps"][step] = kw
+            os.makedirs(os.path.dirname(self.path), exist_ok=True)
+            json.dump(self.d, open(self.path + ".tmp", "w"), indent=1)
+            os.replace(self.path + ".tmp", self.path)
+
+
+def reference_of(t):
+    try:
+        return json.load(open(f"{ROOT}/results/{t}/reference.json"))
+    except (OSError, ValueError):
+        return None
+
+
+def newest_run_dir(t, prefix, since):
+    """results/<t>/<prefix>* created by a step started at `since` (the step's own result)."""
+    ds = [d for d in glob.glob(f"{ROOT}/results/{t}/{prefix}*") if os.path.isdir(d) and os.path.getmtime(d) >= since - 1]
+    return max(ds, key=os.path.getmtime) if ds else None
+
+
+def tail_text(path, n=25):
+    try:
+        with open(path, errors="replace") as f:
+            return "".join(f.readlines()[-n:])[-3000:]
+    except OSError:
+        return ""
+
+
+def collect_evidence(t, step, t0, dst, run_dir=None, step_log=None):
+    """Copies the logs a failed step left into dst (logs/pipeline/<run>/<t>/<step>/): the step's own output, every file under logs/<t>/ written since
+    the step started (boot log, exhaustion run, build logs), and the small text files of the result directory. Files over 4 MiB keep their last 4 MiB."""
+    cap = 4 << 20
+    def cp(src, rel):
+        out = os.path.join(dst, rel)
+        os.makedirs(os.path.dirname(out), exist_ok=True)
+        try:
+            n = os.path.getsize(src)
+            with open(src, "rb") as fi, open(out, "wb") as fo:
+                if n > cap:
+                    fi.seek(n - cap)
+                    fo.write(f"[first {n - cap} bytes cut]\n".encode())
+                fo.write(fi.read())
+        except OSError:
+            pass
+    if step_log:
+        cp(step_log, os.path.basename(step_log))
+    lt = f"{ROOT}/logs/{t}"
+    rn = os.path.basename(run_dir) if run_dir else None
+    for dp, _, fs in os.walk(lt):
+        rel = os.path.relpath(dp, lt).split(os.sep)
+        if rn and len(rel) >= 2 and rel[0] in ("exhaust", "notes") and rel[1] != rn:
+            continue                                             # another run's exhaustion (the oracle just before) is not this step's evidence
+        for f in fs:
+            fp = os.path.join(dp, f)
+            try:
+                if os.path.getmtime(fp) >= t0 - 1:
+                    cp(fp, "logs_target/" + os.path.relpath(fp, lt))
+            except OSError:
+                pass
+    if run_dir and os.path.isdir(run_dir):
+        for sub in ("", "out"):
+            for fp in glob.glob(os.path.join(run_dir, sub, "*")):
+                if os.path.isfile(fp) and fp.rsplit(".", 1)[-1] in ("log", "json", "csv", "txt", "patch"):
+                    cp(fp, "result/" + os.path.relpath(fp, run_dir))
+    return dst
+
+
+def cmd_pipeline(a):
+    """baseline -> oracle -> evaluate of the Arodnap patch for every target that has an Arodnap input; Arodnap itself runs at the same time in its own pool.
+    Target-side steps of one target run one after another (one container per target); -j targets at a time. Arodnap: --jobs-arodnap runs at a time (64 GiB heap each).
+    Resumable: results/<t>/pipeline.json; a step that finished is not run again unless named in --redo (a new baseline makes oracle and evaluate stale)."""
+    import concurrent.futures as cf
+    run_ts, out = pipeline_select(a)
+    steps = [s for s in PIPE_STEPS if not a.steps or s in a.steps]
+    redo = set(a.redo or [])
+    run_id = datetime.datetime.now().strftime("%Y%m%d_%H%M%S")
+    ldir = f"{ROOT}/logs/pipeline/{run_id}"
+    print(f"pipeline {run_id}: {len(run_ts)} target(s), steps {', '.join(steps)}, -j {a.jobs}, arodnap jobs {a.jobs_arodnap}, arodnap timeout {a.arodnap_timeout:g} s; logs {ldir}")
+    for t, why in out.items():
+        print(f"  left out {t}: {why}")
+    if a.dry_run:
+        for t in run_ts:
+            st, ref = PipelineState(t), reference_of(t)
+            print(f"  {t}: reference {'real' if ref and ref.get('criterion') == REF_CRITERION else 'missing/old'}; " +
+                  ", ".join(f"{s} {st.get(s).get('status', '-')}" for s in PIPE_STEPS))
+        return
+    os.makedirs(ldir, exist_ok=True)
+
+    evlock = threading.Lock()
+    running = {}
+
+    def event(**kw):
+        """logs/pipeline/<run>/events.jsonl: start and end of every step, with the steps running at that moment (shows the parallelism)."""
+        with evlock:
+            kw["ts"] = round(time.time(), 1)
+            kw["at"] = datetime.datetime.now().strftime("%Y-%m-%d %H:%M:%S")
+            if kw["ev"] == "start":
+                running[(kw["target"], kw["step"])] = kw["ts"]
+            else:
+                running.pop((kw["target"], kw["step"]), None)
+            kw["running"] = sorted(f"{x}.{y}" for x, y in running)
+            with open(f"{ldir}/events.jsonl", "a") as f:
+                f.write(json.dumps(kw) + "\n")
+
+    def sub(t, step, args):
+        """Runs `sc.py <args>` for one step; returns (exit code, start time, wall seconds, log path). Output in logs/pipeline/<run>/<t>.<step>.log."""
+        t0 = time.time()
+        lp = f"{ldir}/{t}.{step}.log"
+        event(ev="start", target=t, step=step, cmd=" ".join(args))
+        with open(lp, "w") as lf:
+            lf.write(f"# {datetime.datetime.now():%Y-%m-%d %H:%M:%S} sc.py {' '.join(args)}\n")
+            lf.flush()
+            r = subprocess.run([sys.executable, f"{ROOT}/sc.py"] + args, stdout=lf, stderr=subprocess.STDOUT)
+            wall = round(time.time() - t0, 1)
+            lf.write(f"# {datetime.datetime.now():%Y-%m-%d %H:%M:%S} exit {r.returncode} after {wall} s\n")
+        event(ev="end", target=t, step=step, exit=r.returncode, wall_s=wall)
+        log(f"pipeline {t}: {step} exit {r.returncode} ({wall:.0f} s)")
+        return r.returncode, t0, wall, lp
+
+    def timing(t0, wall):
+        return {"started": datetime.datetime.fromtimestamp(t0).strftime("%Y-%m-%d %H:%M:%S"), "wall_s": wall}
+
+    def evidence(t, step, ok, t0, lp, run_dir=None):
+        """For a step that did not pass: last lines of its output and a copy of its logs, so the cause can be read without rerunning."""
+        if ok:
+            return {"log": lp}
+        d = collect_evidence(t, step, t0, f"{ldir}/{t}/{step}", run_dir, lp)
+        return {"log": lp, "evidence": d, "log_tail": tail_text(lp)}
+
+    done = {t: {"target": False, "arodnap": "arodnap" not in steps} for t in run_ts}
+    evq = threading.Lock()
+    tex = cf.ThreadPoolExecutor(max_workers=a.jobs)
+    aex = cf.ThreadPoolExecutor(max_workers=a.jobs_arodnap)
+    futs = []
+
+    def maybe_evaluate(t):
+        with evq:
+            if not (done[t]["target"] and done[t]["arodnap"]) or done[t].get("eval_queued"):
+                return
+            done[t]["eval_queued"] = True
+        if "evaluate" in steps:
+            futs.append(tex.submit(guard, t, "evaluate", step_evaluate, t))
+
+    def guard(t, step, fn, *args):
+        try:
+            fn(*args)
+        except Exception as e:                                   # one target's error never stops the others
+            import traceback
+            PipelineState(t).set(step, status="error", detail=f"{type(e).__name__}: {e}"[:300], traceback=traceback.format_exc()[-3000:])
+            log(f"pipeline {t}: {step} raised {type(e).__name__}: {e}")
+            if step in ("baseline", "oracle"):
+                done[t]["target"] = True
+                maybe_evaluate(t)
+
+    def step_baseline_oracle(t):
+        st = PipelineState(t)
+        ref = reference_of(t)
+        if "baseline" in steps:
+            prevb = st.get("baseline")
+            ran = "baseline" in redo or not ref or ref.get("criterion") != REF_CRITERION
+            if ran:
+                rc, t0, wall, lp = sub(t, "baseline", ["baseline", t])
+                ref = reference_of(t)
+            ok = bool(ref and ref.get("criterion") == REF_CRITERION and ref.get("control_verdict") == "PASS")
+            if ran:
+                fresh = bool(ref and ref.get("date") and ref["date"] >= datetime.datetime.fromtimestamp(t0).strftime("%Y-%m-%d %H:%M:%S"))
+                ok = ok and fresh
+                extra = dict(timing(t0, wall), exit=rc, **evidence(t, "baseline", ok, t0, lp))
+            else:                                                # reference made before: keep the timing of the run that made it
+                extra = {k: prevb[k] for k in ("started", "wall_s", "log", "exit") if k in prevb}
+                extra["reused"] = True
+            if ref:
+                extra["parts_s"] = {"original_exhaust": (ref.get("original") or {}).get("seconds"), "rebuilt_compile": (ref.get("rebuilt") or {}).get("compile_s")}
+            st.set("baseline", status="PASS" if ok else "FAIL", ref_date=(ref or {}).get("date"), **extra,
+                   detail=(f"original EMFILE at {ref['original']['emfile_at_completed']}, rebuilt at {ref['rebuilt']['emfile_at_completed']}, budget {ref.get('budget_triggers')}"
+                           if ref and ref.get("criterion") == REF_CRITERION else f"no reference under the {REF_CRITERION} rule (see {t}.baseline.log)"))
+        ref = reference_of(t)
+        ref_ok = bool(ref and ref.get("criterion") == REF_CRITERION and ref.get("control_verdict") == "PASS")
+        if "oracle" in steps:
+            prev = st.get("oracle")
+            if not ref_ok:
+                st.set("oracle", status="SKIPPED", detail="no passing reference")
+            elif not os.path.exists(f"{ROOT}/targets/{t}/upstream_fix/fix.patch"):
+                st.set("oracle", status="NO_FIX", detail="targets/<t>/upstream_fix/fix.patch missing")
+            elif "oracle" in redo or prev.get("ref_date") != ref.get("date") or prev.get("status") in (None, "error"):
+                tag = f"pl_oracle_{run_id}"
+                rc, t0, wall, lp = sub(t, "oracle", ["oracle", t, "--tag", tag])
+                d = newest_run_dir(t, f"{tag}_{t}_", t0)
+                sm = json.load(open(f"{d}/summary.json")) if d and os.path.exists(f"{d}/summary.json") else {}
+                v = sm.get("verdict") or f"NO_RESULT (exit {rc})"
+                st.set("oracle", status=v, ref_date=ref.get("date"), run=os.path.basename(d) if d else None, exit=rc, **timing(t0, wall),
+                       parts_s=run_parts(sm), detail=(sm.get("line") or "")[:200], **evidence(t, "oracle", v == "PASS", t0, lp, d))
+        done[t]["target"] = True
+        maybe_evaluate(t)
+
+    def step_arodnap(t):
+        st = PipelineState(t)
+        prev = st.get("arodnap")
+        if "arodnap" not in redo and prev.get("run") and os.path.isdir(f"{ROOT}/results/{t}/{prev['run']}"):
+            log(f"pipeline {t}: arodnap done before ({prev['run']}, {prev.get('status')}), kept")
+        else:
+            args = ["arodnap", t, "--ext"] + (["--timeout", str(a.arodnap_timeout)] if a.arodnap_timeout else []) + (["--cpus", str(a.arodnap_cpus)] if a.arodnap_cpus else [])
+            rc, t0, wall, lp = sub(t, "arodnap", args)
+            d = newest_run_dir(t, f"arodnap_ext_{t}_", t0)
+            s = json.load(open(f"{d}/summary.json")) if d and os.path.exists(f"{d}/summary.json") else {}
+            v = s.get("verdict") or ("PATCH" if s.get("patch") else f"NO_RESULT (exit {rc})")
+            tm = s.get("timings") or {}
+            st.set("arodnap", status=v, run=os.path.basename(d) if d else None,
+                   patch=s.get("patch"), leak_file_patched=bool(s.get("leak_files_patched")), exit=rc, **timing(t0, wall), tool_wall_s=s.get("wall_s"), limits={"timeout_s": a.arodnap_timeout or None, "xmx": DEFAULT_XMX, "cpus": a.arodnap_cpus},
+                   parts_s={x["section"]: x["elapsed_s"] for x in tm.get("sections") or []}, failed_section=tm.get("failed_section"),
+                   detail=(s.get("tool_failure") or "")[:200], **evidence(t, "arodnap", bool(s.get("patch")), t0, lp, d))
+        done[t]["arodnap"] = True
+        maybe_evaluate(t)
+
+    def step_evaluate(t):
+        st = PipelineState(t)
+        ar, ref, orc = st.get("arodnap"), reference_of(t), st.get("oracle")
+        if not ar.get("patch"):
+            st.set("evaluate", status="SKIPPED", detail=f"no Arodnap patch ({ar.get('status')})")
+            return
+        if not (ref and ref.get("criterion") == REF_CRITERION and ref.get("control_verdict") == "PASS"):
+            st.set("evaluate", status="SKIPPED", detail="no passing reference")
+            return
+        if a.require_oracle and orc.get("status") != "PASS":
+            st.set("evaluate", status="SKIPPED", detail=f"oracle {orc.get('status')} (--require-oracle)")
+            return
+        prev = st.get("evaluate")
+        if "evaluate" not in redo and prev.get("arodnap_run") == ar.get("run") and prev.get("ref_date") == ref.get("date") and prev.get("status") not in (None, "error"):
+            log(f"pipeline {t}: evaluate done before ({prev.get('status')}), kept")
+            return
+        tag = f"pl_arodnap_{run_id}"
+        rc, t0, wall, lp = sub(t, "evaluate", ["evaluate", t, "--patch", ar["patch"], "--tag", tag])
+        d = newest_run_dir(t, f"{tag}_{t}_", t0)
+        sm = json.load(open(f"{d}/summary.json")) if d and os.path.exists(f"{d}/summary.json") else {}
+        v = sm.get("verdict") or f"NO_RESULT (exit {rc})"
+        st.set("evaluate", status=v, arodnap_run=ar.get("run"), ref_date=ref.get("date"),
+               run=os.path.basename(d) if d else None, oracle=orc.get("status"), exit=rc, **timing(t0, wall), parts_s=run_parts(sm),
+               detail=(sm.get("line") or "")[:200], **evidence(t, "evaluate", v == "PASS", t0, lp, d))
+
+    for t in run_ts:
+        futs.append(tex.submit(guard, t, "baseline", step_baseline_oracle, t))
+        if "arodnap" in steps:
+            futs.append(aex.submit(guard, t, "arodnap", step_arodnap, t))
+    while True:                                                  # evaluate jobs are added while others finish
+        pending = [f for f in list(futs) if not f.done()]
+        if not pending:
+            break
+        cf.wait(pending, return_when=cf.FIRST_COMPLETED)
+    tex.shutdown()
+    aex.shutdown()
+    pipeline_report(run_ts, out, f"{ROOT}/results/pipeline_{run_id}", f"{ldir}/events.jsonl")
+
+
+def run_parts(sm):
+    """Parts of an evaluate / oracle run from its summary.json: build (compile), boot, exhaustion, total."""
+    if not sm:
+        return {}
+    r = sm.get("result") or {}
+    return {"build": sm.get("build_total_s"), "compile": sm.get("compile_s"), "boot": (r.get("boot") or {}).get("boot_seconds"),
+            "exhaust": r.get("seconds"), "total": sm.get("evaluation_total_s")}
+
+
+def pipeline_report(run_ts, out, base, events=None):
+    """Table of the last pipeline state of every target: printed, and written as <base>.csv / <base>.md;
+    <base>_timings.csv has one row per step and part (Arodnap sections, build / boot / exhaustion of oracle and evaluate)."""
+    cols = ["target", "baseline", "baseline_s", "oracle", "oracle_s", "arodnap", "arodnap_s", "failed_section", "leak_file_patched", "evaluate", "evaluate_s", "note"]
+    rows, trows = [], []
+    for t in run_ts:
+        st = PipelineState(t)
+        g = st.get
+        def w(s):
+            x = g(s).get("wall_s")
+            return f"{x:.0f}" + (" (earlier)" if g(s).get("reused") else "") if isinstance(x, (int, float)) else ""
+        rows.append([t, g("baseline").get("status", "-"), w("baseline"), g("oracle").get("status", "-"), w("oracle"), g("arodnap").get("status", "-"), w("arodnap"),
+                     g("arodnap").get("failed_section") or "", g("arodnap").get("leak_file_patched", ""), g("evaluate").get("status", "-"), w("evaluate"),
+                     (g("evaluate").get("detail") or g("arodnap").get("detail") or g("baseline").get("detail") or "")[:120]])
+        for s in PIPE_STEPS:
+            x = g(s)
+            if not x:
+                continue
+            trows.append([t, s, x.get("status"), "(step)", x.get("started"), x.get("wall_s"), x.get("evidence") or x.get("log") or ""])
+            for k, v in (x.get("parts_s") or {}).items():
+                trows.append([t, s, x.get("status"), k, "", v, ""])
+    for t, why in out.items():
+        rows.append([t, "-", "", "-", "", "-", "", "", "", "-", "", "left out: " + why[:110]])
+    with open(base + "_timings.csv", "w", newline="") as f:
+        cw = csv.writer(f)
+        cw.writerow(["target", "step", "status", "part", "started", "seconds", "log_or_evidence"])
+        cw.writerows(trows)
+    if events and os.path.exists(events):
+        evs = [json.loads(l) for l in open(events) if l.strip()]
+        peak = max((len(e["running"]) for e in evs), default=0)   # "running" of an event includes the step it starts
+        peak_a = max((sum(1 for r in e["running"] if r.endswith(".arodnap")) for e in evs), default=0)
+        peak_t = max((sum(1 for r in e["running"] if not r.endswith(".arodnap")) for e in evs), default=0)
+        print(f"parallelism: at most {peak} step(s) at once ({peak_t} target-side, {peak_a} Arodnap); events {events}")
+    with open(base + ".csv", "w", newline="") as f:
+        w = csv.writer(f)
+        w.writerow(cols)
+        w.writerows(rows)
+    with open(base + ".md", "w") as f:
+        f.write("| " + " | ".join(cols) + " |\n|" + "---|" * len(cols) + "\n")
+        for r in rows:
+            f.write("| " + " | ".join(str(x).replace("|", "/") for x in r) + " |\n")
+    for r in rows:
+        print(f"{r[0]:<15} baseline {r[1]:<5} {r[2]:>6}s  oracle {str(r[3]):<12} {r[4]:>5}s  arodnap {str(r[5]):<10} {r[6]:>6}s {str(r[7]):<20} evaluate {r[9]} {r[10]}s")
+    log(f"pipeline report: {base}.md / .csv")
+
+
+def cmd_pipeline_report(a):
+    run_ts, out = pipeline_select(a)
+    ev = sorted(glob.glob(f"{ROOT}/logs/pipeline/*/events.jsonl"))
+    pipeline_report(run_ts, out, f"{ROOT}/results/pipeline_report_{datetime.datetime.now():%Y%m%d_%H%M%S}", ev[-1] if ev else None)
+
+
 def main():
     ap = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
     sp = ap.add_subparsers(dest="cmd", required=True)
@@ -1351,13 +1763,30 @@ def main():
     p.add_argument("--jdk", choices=["11", "17", "21", "25"], help="JAVA_HOME of the tool container: runs Arodnap AND compiles the project (Arodnap needs 17+); default recipe.json arodnap.jdk, else 17")
     p.add_argument("--build-cmd", help="build command for the project (default recipe.json arodnap.build_cmd, else Arodnap detects Maven/Gradle/Ant), e.g. 'mvn -DskipTests compile'")
     p.add_argument("--arodnap-args", help="extra arguments of `arodnap repair`, e.g. '--analysis-timeout 3600 --field-transformations all'")
-    p.add_argument("--timeout", type=float, default=0, help="wall clock limit of the whole tool run in seconds (0 = none)")
+    p.add_argument("--timeout", type=float, default=0, help="wall clock limit of the whole tool run in seconds (0 = none); when hit, the container is removed and the run is FAIL_TOOL (timeout)")
+    p.add_argument("--cpus", type=float, help="docker --cpus limit of the tool container (e.g. 16): keeps a GC-bound run from taking every core")
     p.add_argument("--evaluate", action="store_true", help="phase 2 right after: evaluate --patch (needs the baseline reference)")
     p.add_argument("--dist", help="with --ext: use this distribution directory instead of arodnap_ext/ (trial builds, e.g. another Checker Framework version in checker-framework/)")
     p.add_argument("--xmx", help="with --ext: trial value for JAVA_TOOL_OPTIONS=-Xmx<value> (all JVMs of the run); the default is " + DEFAULT_XMX + " (decision 2026-12-15)")
     p.add_argument("--ext", action="store_true", help="use the MELT version extension of Arodnap 0.1.0 (third_party/arodnap_ext, built by build.sh): -source/-target instead of --release; recipe arodnap.javac_options as extra javac options. Result is labelled 'arodnap 0.1.0 + MELT ext'")
     p.add_argument("--tag")
     p.set_defaults(f=cmd_arodnap)
+    for name, fn, hlp in (("pipeline", cmd_pipeline, "baseline -> oracle -> evaluate of the Arodnap patch for many targets, Arodnap in parallel; resumable (results/<t>/pipeline.json)"),
+                          ("pipeline-report", cmd_pipeline_report, "table of the last pipeline state of the targets (results/pipeline_report_<time>.md/.csv)")):
+        p = sp.add_parser(name, help=hlp)
+        p.add_argument("targets", nargs="*", help="targets (default: every target with an Arodnap input that is not on hold)")
+        p.add_argument("--exclude", nargs="*", help="targets to leave out")
+        p.set_defaults(f=fn)
+        if name == "pipeline-report":
+            continue
+        p.add_argument("-j", "--jobs", type=int, default=4, help="targets whose target-side steps (baseline, oracle, evaluate) run at the same time (default 4)")
+        p.add_argument("--jobs-arodnap", type=int, default=4, help="Arodnap runs at the same time, each with a 64 GiB heap (default 4)")
+        p.add_argument("--arodnap-timeout", type=float, default=43200, help="wall clock limit of one Arodnap run in seconds (default 43200 = 12 h, decision 2026-12-24; 0 = none); a run that hits it is FAIL_TOOL (timeout)")
+        p.add_argument("--arodnap-cpus", type=float, help="docker --cpus of each Arodnap container")
+        p.add_argument("--steps", nargs="*", choices=PIPE_STEPS, help="only these steps (default all)")
+        p.add_argument("--redo", nargs="*", choices=PIPE_STEPS, help="run these steps again even if they finished before")
+        p.add_argument("--require-oracle", action="store_true", help="evaluate the Arodnap patch only when the oracle passed (default: evaluate anyway, the oracle verdict is reported next to it)")
+        p.add_argument("--dry-run", action="store_true", help="print the targets, left-out targets and step states, run nothing")
     p = sp.add_parser("arodnap-input", help="make / test the Arodnap build input of a target without a runnable project build: recipe arodnap.module_build (javac of the whole module, pinned Maven Central jars)")
     p.add_argument("target")
     p.add_argument("--jar", action="append", metavar="G:A:V", help="compile-only jar from Maven Central (sha1 taken from Central, checked on download); repeatable")
@@ -1371,6 +1800,8 @@ def main():
     p.add_argument("--release", type=int, help="javac --release (default 11)")
     p.add_argument("--source", type=int, help="javac -source/-target N instead of --release (needed with --javac-arg --add-exports for code using JDK internals)")
     p.add_argument("--javac-arg", action="append", help="extra javac argument, e.g. --add-exports=java.base/sun.nio.ch=ALL-UNNAMED; repeatable (replaces the list)")
+    p.add_argument("--processor-path", action="append", help="annotation processor jar (glob relative to the copy, e.g. lib_dist/x_BOOT-INF/lombok-*.jar) instead of -proc:none; repeatable (replaces the list)")
+    p.add_argument("--stub-package", action="append", help="package that gets an empty stub class on the classpath (for an unused on-demand import of a package with no classes); repeatable (replaces the list)")
     p.add_argument("--write", action="store_true", help="write the key into targets/<t>/recipe.json")
     p.add_argument("--check", action="store_true", help="build test in the tool container (arodnap_work/_check/<t>/)")
     p.add_argument("--force", action="store_true", help="replace an existing project-build arodnap key")

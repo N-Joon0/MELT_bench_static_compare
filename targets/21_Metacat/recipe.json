@@ -31,5 +31,8 @@
   ],
   "compile_classpath_dirs": [
     "apache-tomcat-9.0.39/lib"
-  ]
+  ],
+  "arodnap": {
+    "hold": "Arodnap version issue (2026-12-24): Arodnap runs on JDK 17+ only; util/SystemUtil.java imports com.sun.net.ssl.HttpsURLConnection (removed in Java 9), and --release 8 hides com.sun.* too. See ARODNAP_DECISIONS.md section 8."
+  }
 }

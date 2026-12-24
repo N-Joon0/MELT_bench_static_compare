@@ -26,5 +26,8 @@
     "fd_limit": 1024,
     "measure_cmdline_contains": null
   },
-  "upstream_source_page": "https://github.com/apache/hive/tree/rel/release-3.1.2 (source archive apache-hive-3.1.2-src.tar.gz holds the same files)"
+  "upstream_source_page": "https://github.com/apache/hive/tree/rel/release-3.1.2 (source archive apache-hive-3.1.2-src.tar.gz holds the same files)",
+  "arodnap": {
+    "hold": "Arodnap version issue (2026-12-24): Arodnap runs on JDK 17+ only; llap-server uses sun.misc.Cleaner (removed in Java 9), and --release 8 also hides com.sun.jdi. See ARODNAP_DECISIONS.md section 8."
+  }
 }

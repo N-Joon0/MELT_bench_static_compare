@@ -24,5 +24,14 @@
     "fd_limit": 1024,
     "measure_cmdline_contains": null
   },
-  "upstream_source_page": "https://github.com/defold/extender/tree/extender-v2.12.1 (tarball https://codeload.github.com/defold/extender/tar.gz/refs/tags/extender-v2.12.1, tag name only, no published checksum ?)"
+  "upstream_source_page": "https://github.com/defold/extender/tree/extender-v2.12.1 (tarball https://codeload.github.com/defold/extender/tar.gz/refs/tags/extender-v2.12.1, tag name only, no published checksum ?)",
+  "arodnap": {
+    "jdk": "25",
+    "module_build": {
+      "release": 25,
+      "processor_path": [
+        "lib_dist/extender-2.12.1_BOOT-INF/lombok-*.jar"
+      ]
+    }
+  }
 }
