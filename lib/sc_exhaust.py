@@ -324,10 +324,17 @@ ADAPTERS = {"http": HttpAdapter, "exec": ExecAdapter, "sidecar_java": SidecarJav
 
 # ------------------------------------------------------------------ logs
 class LogWatcher:
-    """Finds new "Too many open files" lines in log-like files under /logs and /work (offsets are taken at the start: old lines never count)."""
+    """Finds new "Too many open files" lines in log-like files under /logs and /work (offsets are taken at the start: old lines never count).
+
+    Files are tracked by inode, not by path (2026-12-24). A rolling appender renames system.log to system.log.1 during a run; with path keys the renamed file looked
+    new and was read from byte 0, so EMFILE lines of an EARLIER run in the same /logs counted (59_Cassandra_4 oracle, 2026-12-24: false log-only EMFILE). Now the
+    renamed file keeps its read offset. When an inode shows up under another path, its first bytes must match the head seen before; otherwise the inode number was
+    reused by a new file, which is read from the start. A file that shrank was truncated (copytruncate) and is read again from the start."""
+
+    HEAD = 256
 
     def __init__(self, run_dir):
-        self.offsets = {}
+        self.state = {}          # (st_dev, st_ino) -> {"off": bytes read, "head": first bytes, "path": last path}
         self.hits = []
         self.skip = run_dir
         self.last_list = 0.0
@@ -351,26 +358,46 @@ class LogWatcher:
         self.files = files
         return files
 
+    def _head(self, p):
+        try:
+            with open(p, "rb") as f:
+                return f.read(self.HEAD)
+        except OSError:
+            return None
+
     def scan(self, initial=False):
         for p in self.list_files():
             try:
-                size = os.path.getsize(p)
+                st = os.stat(p)
             except OSError:
                 continue
-            off = self.offsets.get(p)
-            if off is None:
-                self.offsets[p] = size if initial else 0
-                off = self.offsets[p]
-            if size <= off:
-                self.offsets[p] = min(off, size)
+            key, size = (st.st_dev, st.st_ino), st.st_size
+            s = self.state.get(key)
+            if s is not None and s["path"] != p:                 # renamed (log rolling) or a reused inode number
+                head = self._head(p)
+                if head is None:
+                    continue
+                if head[:len(s["head"])] != s["head"]:
+                    s = None
+            if s is None:
+                head = self._head(p)
+                if head is None:
+                    continue
+                s = self.state[key] = {"off": size if initial else 0, "head": head, "path": p}
+            s["path"] = p
+            if len(s["head"]) < self.HEAD and size > len(s["head"]):   # the file was shorter than HEAD when first seen
+                s["head"] = self._head(p) or s["head"]
+            if size < s["off"]:                                   # truncated in place: what is there now is new
+                s["off"] = 0
+            if size <= s["off"]:
                 continue
             try:
                 with open(p, "rb") as f:
-                    f.seek(off)
-                    data = f.read(min(size - off, 8 << 20))
+                    f.seek(s["off"])
+                    data = f.read(min(size - s["off"], 8 << 20))
             except OSError:
                 continue
-            self.offsets[p] = off + len(data)
+            s["off"] += len(data)
             m = EMFILE_RE.search(data)
             if m and not initial:
                 self.hits.append({"file": p, "t": time.time(), "line": data[max(0, m.start() - 80):m.end() + 80].decode("utf-8", "replace").replace("\n", " ")})
