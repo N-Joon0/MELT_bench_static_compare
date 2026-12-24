@@ -1039,7 +1039,8 @@ def cmd_arodnap(a):
         ext_env += ["-e", f"JAVA_TOOL_OPTIONS=-Xmx{getattr(a, 'xmx', None) or DEFAULT_XMX}"]
         if getattr(a, "xmx", None):
             dist_label = (dist_label + "_" if dist_label else "") + "xmx" + a.xmx
-        jo = (recipe(t).get("arodnap") or {}).get("javac_options")
+        ac = recipe(t).get("arodnap") or {}
+        jo = ac.get("javac_options") or " ".join((ac.get("module_build") or {}).get("javac_args", []))   # a module build's own javac options (--add-modules, --add-exports) are needed by the checker's javac runs too
         if jo:
             ext_env += ["-e", f"ARODNAP_JAVAC_OPTIONS={jo}"]
     if run(["docker", "image", "inspect", TOOL_IMAGE], check=False).returncode != 0:
@@ -1344,7 +1345,7 @@ def main():
     p.set_defaults(f=cmd_evaluate)
     p = sp.add_parser("arodnap", help="phase 1: run Arodnap (detector + patch generator) on a copy of src/<t> in the tool container; result in results/<t>/arodnap_<run>/")
     p.add_argument("target")
-    p.add_argument("--jdk", choices=["11", "17", "21"], help="JAVA_HOME of the tool container: runs Arodnap AND compiles the project (Arodnap needs 17+); default recipe.json arodnap.jdk, else 17")
+    p.add_argument("--jdk", choices=["11", "17", "21", "25"], help="JAVA_HOME of the tool container: runs Arodnap AND compiles the project (Arodnap needs 17+); default recipe.json arodnap.jdk, else 17")
     p.add_argument("--build-cmd", help="build command for the project (default recipe.json arodnap.build_cmd, else Arodnap detects Maven/Gradle/Ant), e.g. 'mvn -DskipTests compile'")
     p.add_argument("--arodnap-args", help="extra arguments of `arodnap repair`, e.g. '--analysis-timeout 3600 --field-transformations all'")
     p.add_argument("--timeout", type=float, default=0, help="wall clock limit of the whole tool run in seconds (0 = none)")
@@ -1363,7 +1364,7 @@ def main():
     p.add_argument("--front", nargs="*", help="classpath entries (globs relative to the copy) put first, e.g. lib_dist/guava-11.0.2.jar")
     p.add_argument("--back", nargs="*", help="classpath entries put last (e.g. shaded fat jars that carry old copies of other jars)")
     p.add_argument("--nifi-owner", help="Nar-Id whose class-loader chain goes first (NiFi targets)")
-    p.add_argument("--jdk", choices=["17", "21"], help="JDK of the tool container, runs Arodnap and the build (default: recipe arodnap.jdk, else 17)")
+    p.add_argument("--jdk", choices=["17", "21", "25"], help="JDK of the tool container, runs Arodnap and the build (default: recipe arodnap.jdk, else 17)")
     p.add_argument("--release", type=int, help="javac --release (default 11)")
     p.add_argument("--source", type=int, help="javac -source/-target N instead of --release (needed with --javac-arg --add-exports for code using JDK internals)")
     p.add_argument("--javac-arg", action="append", help="extra javac argument, e.g. --add-exports=java.base/sun.nio.ch=ALL-UNNAMED; repeatable (replaces the list)")

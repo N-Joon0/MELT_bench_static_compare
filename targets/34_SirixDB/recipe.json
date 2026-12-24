@@ -26,5 +26,14 @@
     "measure_cmdline_contains": null
   },
   "upstream_source_page": "https://github.com/sirixdb/sirix/tree/sirix-1.0.0-beta6 (tag archive, no published checksum: pinned by sha256 on the first fetch; fat jar sha512 published on Maven Central)",
-  "flat_jar": true
+  "flat_jar": true,
+  "arodnap": {
+    "jdk": "25",
+    "module_build": {
+      "release": 25,
+      "javac_args": [
+        "--add-modules=jdk.incubator.vector"
+      ]
+    }
+  }
 }
