@@ -16,6 +16,11 @@ python3 sc.py image               # image sc-runtime:1 (Ubuntu 22.04, JDK 11/17/
 python3 sc.py arodnap-image       # tool image sc-arodnap:1
 bash third_party/arodnap_ext/build.sh   # Arodnap v0.1.0 (pinned commit) + MELT_ext.diff -> arodnap_ext/   (JDK 21, Maven, network)
 ```
+The patched JDKs (EMFILE note, required by `baseline` and `evaluate`) go to `tools/jdk-emfile/jdk/<jdk>L` (11L, 17L, 21L, 25L; not tracked, about 330 MB each).
+Either unpack a copy made on a machine that has them (`tar -C tools/jdk-emfile/jdk -cJf jdk-emfile-L.tar.xz 11L 17L 21L 25L` there,
+`mkdir -p tools/jdk-emfile/jdk && tar -C tools/jdk-emfile/jdk -xJf jdk-emfile-L.tar.xz` here), or build them: `bash tools/jdk-emfile/build.sh 11L`
+(and 17L, 21L, 25L; pinned sources, downloads plus 2 to 3 GB of build tree per JDK, needs the boot JDKs named in the script). `SC_EMFILE_JDK_ROOT` points to another root.
+Containers created before the JDK was in place have the stock JDK: `python3 sc.py rm T --yes && python3 sc.py up T`.
 Per target (a target is a number, a name or a directory name; `python3 sc.py list` shows all):
 ```
 python3 sc.py fetch 18            # container, checksummed downloads: shipped server + source of the bug version
@@ -32,7 +37,7 @@ python3 sc.py stop 18
    Writes `results/T/reference.json` with `control_verdict` and the fixed trigger budget `budget_triggers` (1.5 x the larger EMFILE count, rounded up to 100).
 
 **What counts as EMFILE (since 2026-12-22, user decision; the same rule as MELT_bench `tuned_leak`).** Only a real EMFILE counts: a note of the patched JDK
-(MELT_bench `tools/jdk-emfile/jdk/<jdk>L`, mounted over the image JDK when the container is created; `SC_EMFILE_JDK_ROOT` overrides the root) or a
+(`tools/jdk-emfile/jdk/<jdk>L` of this repository, mounted over the image JDK when the container is created; `SC_EMFILE_JDK_ROOT` overrides the root) or a
 "Too many open files" line in a server log. The EMFILE count is the number of triggers started before the first EMFILE time (earliest note `first_ns`,
 else the time the log line was seen); `result.json` also has `triggers_completed_before_first_emfile` and `onset_source`. A server fd count of
 `fd_limit - 3` is recorded as `fd_first_hit` but no longer ends a run. Before 2026-12-22 it did, and 23 of the reference runs then had stopped on it alone,
@@ -60,6 +65,7 @@ with no real EMFILE observed; all reference runs were redone under the new rule.
 ```
 sc.py                  host CLI            lib/    runs inside the containers (sc_fetch.py, sc_build.py, sc_exhaust.py)
 image/                 sc-runtime:1        third_party/arodnap_ext/   Arodnap build script + patch
+tools/jdk-emfile/      build.sh + patches of the EMFILE-note JDKs (jdk/, src/, dl/ not tracked)
 targets/<n>_<name>/    recipe.json, scenario.json, boot.sh, fetch.sh, triggers.json, driver/ ... (tracked)     targets/STATUS.md
 .cache/ pristine/ src/ work/ logs/ results/ arodnap_ext/      created on demand, not tracked
 ```

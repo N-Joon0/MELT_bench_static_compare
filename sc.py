@@ -118,7 +118,7 @@ def jdk_env(t):
     return {"JDK_HOME": f"/usr/lib/jvm/java-{v}-openjdk-amd64", "JDK_VERSION": v}
 
 
-EMFILE_JDK_ROOT_DEFAULT = "/root/project/MELT_bench/tools/jdk-emfile/jdk"   # <jdk>L = the EMFILE-note JDKs of MELT_bench (tools/jdk-emfile/build.sh)
+EMFILE_JDK_ROOT_DEFAULT = f"{ROOT}/tools/jdk-emfile/jdk"   # <jdk>L = the EMFILE-note JDKs (tools/jdk-emfile/build.sh <jdk>L, or unpack a copy there; not tracked by git)
 
 
 def emfile_jdk_root():
@@ -132,7 +132,7 @@ def require_note_jdk(t):
     root = emfile_jdk_root()
     v = str(recipe(t)["jdk"])
     if not os.path.isfile(f"{root}/{v}L/lib/libjava.so"):
-        raise SystemExit(f"{t}: patched JDK {root}/{v}L missing (MELT_bench tools/jdk-emfile/build.sh {v}L)")
+        raise SystemExit(f"{t}: patched JDK {root}/{v}L missing (build it: tools/jdk-emfile/build.sh {v}L, or unpack a copy into {root}/, see README; SC_EMFILE_JDK_ROOT overrides the root)")
     home = jdk_env(t)["JDK_HOME"]
     r = dx(t, ["grep", "-c", "EMFILE_NOTE_FILE", f"{home}/lib/libjava.so"], check=False)
     if r.returncode != 0:
