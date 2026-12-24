@@ -1,7 +1,7 @@
 # Arodnap in this bench: why, which version, which changes
 
 Read this first before touching anything Arodnap related. It records decisions already made by the user. Do not re-open them without asking.
-Last updated: 2026-12-15.
+Last updated: 2026-12-24 (section 8 added).
 
 ## 1. Why Arodnap is here
 
@@ -69,3 +69,34 @@ Details and evidence: `results/INDEX.md` (one row per run) and `results/FAILURE_
 - Result classification (proposal, user not yet confirmed): level 1 Patch Success / Patch Fail / Not Evaluable; level 2 of Patch Fail = Tool Fail (sub reason: CF crash, OOM, transformed code does not compile, unsupported input) or Cannot Fix (patch compiles, leak remains). `COMPILE_ERROR` exists only in the artifact tables, never in main results.
 - 72: confirm in the warning list that the leak file was not reported (then it is a detection miss).
 - Final table split: main (v0.1.0 + ext) and reference (paper artifact).
+
+## 8. Targets Arodnap cannot be run on (first-stage blockers, 2026-12-24)
+
+These targets stop before any Arodnap result exists: the tool cannot even get a compiled module. Each has `"arodnap": {"hold": "<reason>"}` in its
+`recipe.json`; `sc.py arodnap` stops with that reason. They are not tool results (no `FAIL_TOOL`), and nothing on the harness side is left to try
+with the current Arodnap version.
+
+**Root cause shared by all of them.** Arodnap 0.1.0 runs only on JDK 17 or newer, and its checker recompiles the project with the javac of that JDK.
+The lowest `--release` of JDK 17 is 7 (JDK 21 and 25: 8). Java 5/6-era code that only older javac accepts, or code that uses JDK internals removed or hidden since Java 9,
+cannot be compiled there. The leak module is always compiled whole (no narrower scope).
+
+| target | module | what was tried | why it fails |
+|---|---|---|---|
+| 83_HBase_7 | HBase 0.94 `src/main/java` | `--release 11`, `8`, `7` | `sun.misc.Unsafe` is not visible with `--release`; `InputSampler` fails the stricter generic inference of modern javac. (`PoolMap` vs Java 8 `Map.remove(K,V)` goes away with `--release 7`.) |
+| 67_ActiveMQ_6 | ActiveMQ 5.3 `activemq-core` | `--release 11`, `7`, + derby 10.1.3.1, xalan 2.6.0 | javac 7+ language rules: private member access through a type variable (`Usage`), erasure clashes of `MapContainer` with `Map`. |
+| 60_Hadoop_12 | Hadoop 2.x `hadoop-common` | `--release 11`, `8`, `7`; `-source 11` + `--add-exports`; + ant 1.8.1 | Uses `sun.misc.Cleaner` and `sun.nio.ch.DirectBuffer.cleaner()` (removed in Java 9), `sun.net.dns`, `sun.net.util`: `--release` hides `sun.*`, and `Cleaner` no longer exists for `--add-exports`. |
+| 63_Derby | Derby 10.8 `java/drda` | leak module + `java/engine` + `java/shared`, `tools/java/*.jar`, `--release 8` | Engine classes implement `java.sql` at the JDBC level Derby builds them against (JDBC 3 stubs, old JDKs); javac of JDK 17+ sees JDBC 4.1+ (`getObject(String,Class)`, `getParentLogger()`, `setNClob`...) and `--release` does not let the classpath replace `java.sql`. (osgi, xalan, generated `derbyPreBuild` would be solvable; this is not.) |
+| 68_Derby_2 | Derby 10.4 `java/engine` | same as 63 | same as 63 |
+| 69_Derby_3 | Derby 10.2 `java/engine` | same as 63 | same as 63 |
+
+**Related, but not holds:**
+- 34_SirixDB: the module compiles (JDK 25, `--release 25`, tool image has JDK 25 since 2026-12-24), so Arodnap runs; it fails at once in WPI iteration 1
+  (`FAIL_TOOL`): the JavaParser inside the Checker Framework's ajava inference rejects Java 22 syntax (`'_' is a reserved keyword`). Running the plain
+  Resource Leak Checker there also ends with internal errors on `MethodHandle.invokeExact` (signature-polymorphic call seen as varargs). A tool result, not a hold.
+- 15_Flume: the source tree has a dangling symlink (`webapps -> build/webapps`) that made the earlier Arodnap run fail before analysis; module build not tried yet.
+- 21_Metacat, 74_Hive: on hold by user decision (build input not settled: 21's project build lacks axis and other jars); module build not tried yet.
+
+**Input side, for the targets that do run** (see README, section Arodnap): targets whose project build cannot run use `arodnap.module_build`
+(26 targets on 2026-12-24); 8 targets use their project build (`arodnap.args` / `arodnap_prepare.sh`). Jars the distribution lacks are pinned by Maven
+coordinate and sha1 (`fetch_jars`), never stored in the repository. `sc.py arodnap-input T --check` makes and tests the key.
+

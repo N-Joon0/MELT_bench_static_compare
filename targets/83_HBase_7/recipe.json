@@ -24,5 +24,8 @@
     "fd_limit": 1024,
     "measure_cmdline_contains": null
   },
-  "upstream_source_page": "https://github.com/apache/hbase/tree/rel/0.94.3 (tag commit 1a52cb9a955bd9a8d377b00b550bb5da5c71c7c4); the same source is in the distribution tarball src/ (equal file read)"
+  "upstream_source_page": "https://github.com/apache/hbase/tree/rel/0.94.3 (tag commit 1a52cb9a955bd9a8d377b00b550bb5da5c71c7c4); the same source is in the distribution tarball src/ (equal file read)",
+  "arodnap": {
+    "hold": "Arodnap version issue (2026-12-24): Arodnap runs on JDK 17+ only, and no javac of JDK 17+ compiles the leak module (src/main/java, HBase 0.94, Java 6 era) even with --release 7, the lowest of JDK 17: sun.misc.Unsafe is not visible with --release, and InputSampler fails the stricter generic inference of modern javac."
+  }
 }

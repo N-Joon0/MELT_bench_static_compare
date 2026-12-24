@@ -24,5 +24,14 @@
     "fd_limit": 1024,
     "measure_cmdline_contains": null
   },
-  "upstream_source_page": "https://github.com/ICIJ/extract/tree/9.15.3 (tag commit d5e657f9586cb70decb74fa9dee83946548b5e0c) and https://github.com/ICIJ/datashare/tree/21.15.4"
+  "upstream_source_page": "https://github.com/ICIJ/extract/tree/9.15.3 (tag commit d5e657f9586cb70decb74fa9dee83946548b5e0c) and https://github.com/ICIJ/datashare/tree/21.15.4",
+  "arodnap": {
+    "jdk": "21",
+    "module_build": {
+      "cp_front": [
+        "lib_dist/commons-lang3-3.18.0.jar"
+      ],
+      "release": 21
+    }
+  }
 }

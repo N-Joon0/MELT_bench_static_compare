@@ -26,5 +26,26 @@
     "fd_limit": 1024,
     "measure_cmdline_contains": null
   },
-  "upstream_source_page": "https://dlcdn.apache.org/hadoop/common/hadoop-3.5.0/hadoop-3.5.0-src.tar.gz (sha512 90c4f187af0606443523249a40c9af487bd0bbee7af3ff777492f5b5198e599583d07e4d55f569e39842e3304a605e929babf6bbea7d7683c7fac0523147ab0b, published, equal); tag https://github.com/apache/hadoop/tree/rel/release-3.5.0"
+  "upstream_source_page": "https://dlcdn.apache.org/hadoop/common/hadoop-3.5.0/hadoop-3.5.0-src.tar.gz (sha512 90c4f187af0606443523249a40c9af487bd0bbee7af3ff777492f5b5198e599583d07e4d55f569e39842e3304a605e929babf6bbea7d7683c7fac0523147ab0b, published, equal); tag https://github.com/apache/hadoop/tree/rel/release-3.5.0",
+  "arodnap": {
+    "jdk": "17",
+    "module_build": {
+      "fetch_jars": [
+        {
+          "maven": "com.google.code.findbugs:annotations:3.0.1",
+          "sha1": "fc019a2216218990d64dfe756e7aa20f0069dea2"
+        },
+        {
+          "maven": "com.google.protobuf:protobuf-java:2.5.0",
+          "sha1": "a10732c76bfacdbd633a7eb0f7968b1059a65dfa"
+        }
+      ],
+      "cp_back": [
+        "lib_dist/hadoop-client-api-*.jar",
+        "lib_dist/hadoop-client-runtime-*.jar",
+        "lib_dist/hadoop-client-minicluster-*.jar"
+      ],
+      "release": 17
+    }
+  }
 }

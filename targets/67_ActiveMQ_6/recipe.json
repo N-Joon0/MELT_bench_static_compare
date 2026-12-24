@@ -26,5 +26,8 @@
     "fd_limit": 1024,
     "measure_cmdline_contains": null
   },
-  "upstream_source_page": "https://github.com/apache/activemq/tree/activemq-5.3.0"
+  "upstream_source_page": "https://github.com/apache/activemq/tree/activemq-5.3.0",
+  "arodnap": {
+    "hold": "Arodnap version issue (2026-12-24): Arodnap runs on JDK 17+ only, and no javac of JDK 17+ compiles the leak module (activemq-core, ActiveMQ 5.3, Java 5/6 era) even with --release 7, the lowest of JDK 17: javac 7+ language rules reject private member access through a type variable (Usage) and the erasure clashes of MapContainer with Map."
+  }
 }

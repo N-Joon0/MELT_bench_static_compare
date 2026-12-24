@@ -26,5 +26,8 @@
     "fd_limit": 1024,
     "measure_cmdline_contains": null
   },
-  "upstream_source_page": "https://github.com/apache/hadoop/tree/rel/release-2.6.5 (source archive hadoop-2.6.5-src.tar.gz, line 81 read in both)"
+  "upstream_source_page": "https://github.com/apache/hadoop/tree/rel/release-2.6.5 (source archive hadoop-2.6.5-src.tar.gz, line 81 read in both)",
+  "arodnap": {
+    "hold": "Arodnap version issue (2026-12-24): Arodnap runs on JDK 17+ only, and the leak module (hadoop-common, Hadoop 2.x) uses JDK internals that no javac of JDK 17+ offers: sun.misc.Cleaner and sun.nio.ch.DirectBuffer.cleaner() (removed in Java 9), sun.net.dns, sun.net.util. --release 7/8 hides all sun.* packages (30 errors either way); -source with --add-exports cannot help because sun.misc.Cleaner no longer exists."
+  }
 }

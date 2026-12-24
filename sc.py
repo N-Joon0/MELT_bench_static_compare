@@ -1023,6 +1023,9 @@ def cmd_arodnap(a):
     """Phase 1 of a tool run (host side, NOT in the target container): copy of src/<t> -> `arodnap repair` in the tool container -> results/<t>/arodnap_<run>/ (patch, report, timing).
     Phase 2 is `evaluate --patch <that patch>`; with --evaluate both run in one go."""
     t = resolve(a.target)
+    hold = (recipe(t).get("arodnap") or {}).get("hold")         # target the tool cannot be run on (reason recorded in recipe.json), e.g. sources no javac of JDK 17+ compiles
+    if hold:
+        raise SystemExit(f"{t}: Arodnap on hold: {hold}")
     root = src_root_host(t)
     home = arodnap_home()
     ext_env = []

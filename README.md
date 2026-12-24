@@ -72,6 +72,7 @@ with no real EMFILE observed; all reference runs were redone under the new rule.
   its directory minus the path of its `package` declaration. A jar outside Maven Central: `"url"` instead of `"maven"` (`arodnap-input --jar-url`).
   Make and test it with `sc.py arodnap-input T [--jar G:A:V ...] [--front ...] [--back ...] --check` (lists the missing packages of a failed build); `--write`
   puts the key into `recipe.json`.
+- `arodnap.hold` (a reason) marks a target Arodnap cannot be run on, e.g. sources that no javac of JDK 17+ compiles (Arodnap needs JDK 17+; JDK 17's lowest `--release` is 7): `sc.py arodnap` stops with that reason.
 - A failure **inside** Arodnap (analysis, transformations, memory) is not repaired: it is the result of that target (`summary.json`: `FAIL_TOOL` or `FAIL_NO_PATCH`).
 - `sc.py arodnap-paper` is a reference experiment that exists only on the maintainer's disk; ignore it.
 

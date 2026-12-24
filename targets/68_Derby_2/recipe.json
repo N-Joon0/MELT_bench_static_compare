@@ -28,5 +28,8 @@
     "fd_limit": 1024,
     "measure_cmdline_contains": null
   },
-  "upstream_source_page": "https://archive.apache.org/dist/db/derby/db-derby-10.4.2.0/db-derby-10.4.2.0-src.tar.gz (the apache/derby GitHub mirror has no release tags; LOBStreamControl.java at commit ed0be21aa93c011a70ce5a317a2586dfaee279c9, the last change before the fix ff45fc9788, is byte-identical to the tarball file; only md5 is published for the tarballs, the dist sha512 was computed)"
+  "upstream_source_page": "https://archive.apache.org/dist/db/derby/db-derby-10.4.2.0/db-derby-10.4.2.0-src.tar.gz (the apache/derby GitHub mirror has no release tags; LOBStreamControl.java at commit ed0be21aa93c011a70ce5a317a2586dfaee279c9, the last change before the fix ff45fc9788, is byte-identical to the tarball file; only md5 is published for the tarballs, the dist sha512 was computed)",
+  "arodnap": {
+    "hold": "Arodnap version issue (2026-12-24, Derby 10.4 java/engine): the engine classes implement java.sql interfaces at the old JDBC level Derby builds them against (JDBC 3 stubs, old JDKs); every javac of JDK 17+ (also --release 7/8) sees JDBC 4.1+ interfaces, so they miss getObject(String,Class), getParentLogger(), setNClob(...) etc., and --release does not let the classpath replace java.sql (Arodnap's checker recompiles with the same JDK). Tried 2026-12-24: leak module + java/shared (+ java/engine) + tools/java/*.jar, --release 8."
+  }
 }
