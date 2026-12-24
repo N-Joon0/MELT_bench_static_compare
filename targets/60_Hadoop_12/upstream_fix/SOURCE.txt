@@ -1,0 +1,9 @@
+Upstream fix of HADOOP-11414 ("FileBasedIPList#readLines() can leak file descriptors"): apache/hadoop commit ecf1469fa51f9977f70652fac313d4a9ec1eb86f (https://github.com/apache/hadoop/commit/ecf1469.patch, downloaded 2026-12-21), released in 2.7.0, not in the 2.6 line.
+
+fix.patch is a BACKPORT, not the upstream diff. It changes FileBasedIPList.java only.
+
+Why: the Java hunks of the upstream diff do not apply to 2.6.5 (3 of 4 hunks fail). The upstream pre-image already opens the file with new InputStreamReader(new FileInputStream(file), Charsets.UTF_8) and imports FileInputStream, InputStreamReader, Reader, commons-io Charsets and IOUtils; 2.6.5 still uses new FileReader(file) and has none of those imports. That change is a separate earlier commit (UTF-8 reading), not part of the leak fix.
+
+What the backport keeps from the upstream fix: readLines opens the FileReader and the BufferedReader in a try-with-resources, so both are closed on every path (the old code closed the BufferedReader only after a successful read loop); readLines now declares throws IOException and its catch (Throwable) becomes catch (IOException) that logs and rethrows; the constructor catches the IOException and sets lines to null (then addressList = null, as before); the debug log is guarded by LOG.isDebugEnabled(). Same code as upstream except that the reader stays new FileReader(file). readLines is private static, so the signature change affects no other class.
+
+Dropped: the CHANGES.txt hunk, the import changes (removal of FileReader and IOUtils imports, which only fit the upstream pre-image), and the javadoc reflow / blank line removal (whitespace and comments only).

@@ -1,0 +1,65 @@
+diff --git a/hadoop-common-project/hadoop-common/src/main/java/org/apache/hadoop/util/FileBasedIPList.java b/hadoop-common-project/hadoop-common/src/main/java/org/apache/hadoop/util/FileBasedIPList.java
+--- a/hadoop-common-project/hadoop-common/src/main/java/org/apache/hadoop/util/FileBasedIPList.java
++++ b/hadoop-common-project/hadoop-common/src/main/java/org/apache/hadoop/util/FileBasedIPList.java
+@@ -46,7 +46,12 @@
+ 
+   public FileBasedIPList(String fileName) {
+     this.fileName = fileName;
+-    String[] lines = readLines(fileName);
++    String[] lines = new String[0];
++    try {
++      lines = readLines(fileName);
++    } catch (IOException e) {
++      lines = null;
++    }
+     if (lines != null) {
+       addressList = new MachineList(new HashSet<String>(Arrays.asList(lines)));
+     } else {
+@@ -73,29 +78,32 @@
+    * file name is null
+    * @throws IOException
+    */
+-  private static String[] readLines(String fileName) {
++  private static String[] readLines(String fileName) throws IOException {
+     try {
+       if (fileName != null) {
+         File file = new File (fileName);
+         if (file.exists()) {
+-          FileReader fileReader = new FileReader(file);
+-          BufferedReader bufferedReader = new BufferedReader(fileReader);
+-          List<String> lines = new ArrayList<String>();
+-          String line = null;
+-          while ((line = bufferedReader.readLine()) != null) {
+-            lines.add(line);
++          try (
++              FileReader fileReader = new FileReader(file);
++              BufferedReader bufferedReader = new BufferedReader(fileReader)) {
++            List<String> lines = new ArrayList<String>();
++            String line = null;
++            while ((line = bufferedReader.readLine()) != null) {
++              lines.add(line);
++            }
++            if (LOG.isDebugEnabled()) {
++              LOG.debug("Loaded IP list of size = " + lines.size() +
++                  " from file = " + fileName);
++            }
++            return (lines.toArray(new String[lines.size()]));
+           }
+-          bufferedReader.close();
+-          LOG.debug("Loaded IP list of size = " + lines.size() +" from file = " + fileName);
+-          return(lines.toArray(new String[lines.size()]));
+-        }
+-        else {
++        } else {
+           LOG.debug("Missing ip list file : "+ fileName);
+         }
+       }
+-    }
+-    catch (Throwable t) {
+-      LOG.error(t);
++    } catch (IOException ioe) {
++      LOG.error(ioe);
++      throw ioe;
+     }
+     return null;
+   }
