@@ -1,0 +1,5 @@
+{
+  "port": 9443,
+  "use.http": true,
+  "auth.mode": "none"
+}

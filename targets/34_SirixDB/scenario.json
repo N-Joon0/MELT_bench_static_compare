@@ -1,0 +1,13 @@
+{
+  "name": "34_SirixDB",
+  "issue_id": "sirixdb/sirix#1109 (SirixDB 1.0.0-beta6 NodeStorageEngineWriter.close never closes the FileChannelWriter channels)",
+  "port": 9443,
+  "health": {"kind": "tcp", "port": 9443},
+  "boot_script": "boot.sh",
+  "process_match": ["sirix-rest-api"],
+  "triggers_file": "triggers.json",
+  "boot_timeout": 240,
+  "check_wait": 60,
+  "prepare": "bash /scenario/prepare.sh",
+  "prepare_timeout": 300
+}

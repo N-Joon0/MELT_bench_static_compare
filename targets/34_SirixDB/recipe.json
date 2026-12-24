@@ -1,0 +1,30 @@
+{
+  "num": 34,
+  "name": "34_SirixDB",
+  "issue": "sirixdb/sirix#1109",
+  "jdk": "25",
+  "resource_class": "file",
+  "melt_bench_commit": "b744f7f",
+  "dist": {
+    "url": "https://repo1.maven.org/maven2/io/sirix/sirix-rest-api/1.0.0-beta6/sirix-rest-api-1.0.0-beta6-fat.jar",
+    "dir": "sirix-rest-api-1.0.0-beta6-fat.jar",
+    "alg": "sha512",
+    "sha": "61f204712ae5c4fd13d7fe0e8104f77813f2497d11d4379ffb11d85bd3d07ee19adf07baad057fe6e68153a9e4bfe474d795d14eed85bc74082c0b696c2150f5"
+  },
+  "source": {
+    "url": "https://github.com/sirixdb/sirix/archive/refs/tags/sirix-1.0.0-beta6.tar.gz"
+  },
+  "leak_files": [
+    "bundles/sirix-core/src/main/java/io/sirix/io/filechannel/FileChannelStorage.java",
+    "bundles/sirix-core/src/main/java/io/sirix/access/trx/page/NodeStorageEngineWriter.java"
+  ],
+  "leak_fd_kind": "file",
+  "run": {
+    "sessions": 1,
+    "max_triggers": 3000,
+    "fd_limit": 1024,
+    "measure_cmdline_contains": null
+  },
+  "upstream_source_page": "https://github.com/sirixdb/sirix/tree/sirix-1.0.0-beta6 (tag archive, no published checksum: pinned by sha256 on the first fetch; fat jar sha512 published on Maven Central)",
+  "flat_jar": true
+}

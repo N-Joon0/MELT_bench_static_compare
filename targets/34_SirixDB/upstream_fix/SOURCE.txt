@@ -1,0 +1,3 @@
+Upstream fix: sirixdb/sirix commit 0fcd2f36689376b3b927fdea72d15f6ac82a3d65 "Close the storage writer when a page write transaction closes" (2026-07-15) (https://github.com/sirixdb/sirix/commit/0fcd2f36689376b3b927fdea72d15f6ac82a3d65.patch, downloaded 2026-12-24).
+
+fix.patch is the upstream diff unchanged (the commit changes only NodeStorageEngineWriter.java). It is regenerated against sirix-1.0.0-beta6 (offsets only); patch -p1 --dry-run on the pristine source is clean.

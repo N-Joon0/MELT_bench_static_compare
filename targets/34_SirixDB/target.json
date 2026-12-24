@@ -1,0 +1,10 @@
+{
+  "num": 34,
+  "name": "34_SirixDB",
+  "lead_id": "R07-12",
+  "project": "SirixDB",
+  "batch": 2,
+  "jdk": "25",
+  "resource_class_final": "file_channel",
+  "gc_reclaim": "가능"
+}

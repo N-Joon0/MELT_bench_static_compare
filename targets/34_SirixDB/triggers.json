@@ -1,0 +1,6 @@
+{"_comment": "34_SirixDB (sirixdb/sirix#1109): one trigger = POST / with a JSONiq query that runs sdb:commit 5 times on jn:doc('mydb','products') (the documented REST commit path): every commit creates and closes a NodeStorageEngineWriter without closing its FileChannelWriter, which keeps the sirix.data and sirix.revisions channels open (sessions 1 since 2026-12-23; survey trigger: one insert per request, 6 fds).",
+ "triggers": [
+  {"id": "leak_insert_json", "group": "leak", "adapter": "http", "events_per_trigger": 1, "spec": {"steps": [
+    {"method": "POST", "endpoint": "/", "content_type": "application/json",
+     "body": "{\"query\":\"let $doc := jn:doc('mydb','products') for $i in 1 to 5 return sdb:commit($doc)\"}", "main": true}]}}
+]}

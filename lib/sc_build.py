@@ -22,6 +22,8 @@ How it works (no Maven, no Ant, no dependency download):
       Classpath order as NiFi's class loaders resolve (nifi_order): jars outside the nars, then the chain jetty nar -> dependency nars -> the nar of each compiled class, then the other nars.
     - "nested_wars": [paths under /work of .war files inside the tree that the server deploys]: unpacked, their WEB-INF/lib jars and WEB-INF/classes are swapped into and
       placed after the tree's jars on the classpath, a changed war is written again (same entry order and compression). Opt-in, only targets that list it (14_Solr).
+    - "flat_jar": true (dist.dir is a single shaded jar with its classes at the top level, no BOOT-INF/WEB-INF): the root of the unpacked jar is handled like a loose
+      classes directory, the jar is written again as above. Opt-in, only targets that set it (34_SirixDB).
   "evaluate_sourcepath": [dirs relative to the source root]: passed to javac as -sourcepath (with -implicit:none) for types the shipped jars lack (constants-only interfaces).
   A compiled file of the pristine source whose class no jar of the run tree holds stops the build (exit 3, status class_not_in_dist) instead of adding an unused copy.
 The result is written to /logs/build/<variant>.json (files, release, jars changed, classes replaced, compile time).
@@ -342,8 +344,16 @@ def main():
     pseudo = {}
     pdir = tempfile.mkdtemp(prefix="sc_loose_", dir="/tmp")
     atexit.register(shutil.rmtree, pdir, True)
+    # recipe "flat_jar": true: dist.dir is a single jar with the classes at its top level (a shaded fat jar, no BOOT-INF/WEB-INF), so the root of the unpacked jar
+    # is the loose classes directory. Opt-in, only targets that set it (34_SirixDB); without it such a jar gives no class index and an empty classpath.
+    if rec.get("flat_jar"):
+        if not (archive and archive.endswith(".jar")):
+            die(3, "flat_jar of recipe.json needs dist.dir to be a single .jar file")
+        flat = [stage]
+    else:
+        flat = []
     for r_ in roots:
-        for k, cdir in enumerate(loose_class_dirs(r_)):
+        for k, cdir in enumerate(flat + loose_class_dirs(r_) if r_ == stage else loose_class_dirs(r_)):
             pj = f"{pdir}/loose{len(pseudo)}.jar"
             pack_loose(cdir, pj)
             pseudo[pj] = cdir
