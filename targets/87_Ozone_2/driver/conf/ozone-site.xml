@@ -1,0 +1,15 @@
+<?xml version="1.0"?>
+<configuration>
+  <property><name>ozone.enabled</name><value>true</value></property>
+  <property><name>ozone.om.address</name><value>localhost</value></property>
+  <property><name>ozone.om.http-address</name><value>localhost:9874</value></property>
+  <property><name>ozone.scm.names</name><value>localhost</value></property>
+  <property><name>ozone.scm.client.address</name><value>localhost</value></property>
+  <property><name>ozone.scm.block.client.address</name><value>localhost</value></property>
+  <property><name>ozone.scm.datanode.address</name><value>localhost</value></property>
+  <property><name>ozone.metadata.dirs</name><value>/work/data/meta</value></property>
+  <property><name>ozone.scm.datanode.id</name><value>/work/data/datanode.id</value></property>
+  <property><name>hdds.datanode.dir</name><value>/work/data/hdds</value></property>
+  <property><name>dfs.container.ratis.datanode.storage.dir</name><value>/work/data/ratis</value></property>
+  <property><name>ozone.replication</name><value>1</value></property>
+</configuration>

@@ -1,0 +1,19 @@
+diff -ru a/src/java/org/apache/cassandra/db/compaction/CompactionTask.java b/src/java/org/apache/cassandra/db/compaction/CompactionTask.java
+--- a/src/java/org/apache/cassandra/db/compaction/CompactionTask.java
++++ b/src/java/org/apache/cassandra/db/compaction/CompactionTask.java
+@@ -175,9 +175,12 @@
+                     SSTableReader toIndex = writer.closeAndOpenReader(getMaxDataAge(toCompact));
+                     cachedKeyMap.put(toIndex, cachedKeys);
+                     sstables.add(toIndex);
+-                    writer = cfs.createCompactionWriter(keysPerSSTable, compactionFileLocation, toCompact);
+-                    writers.add(writer);
+-                    cachedKeys = new HashMap<DecoratedKey, Long>();
++                    if (nni.hasNext())
++                    {
++                        writer = cfs.createCompactionWriter(keysPerSSTable, compactionFileLocation, toCompact);
++                        writers.add(writer);
++                        cachedKeys = new HashMap<DecoratedKey, Long>();
++                    }
+                 }
+             }
+         }

@@ -1,0 +1,30 @@
+{
+  "num": 59,
+  "name": "59_Cassandra_4",
+  "issue": "CASSANDRA-3616",
+  "jdk": "11",
+  "resource_class": "file",
+  "melt_bench_commit": "b744f7f",
+  "dist": {
+    "url": "https://archive.apache.org/dist/cassandra/1.0.6/apache-cassandra-1.0.6-bin.tar.gz",
+    "dir": "apache-cassandra-1.0.6",
+    "alg": "sha1",
+    "sha": "09dea182df8e531b7a2f995e98b4d8224e332fa7"
+  },
+  "source": {
+    "url": "https://archive.apache.org/dist/cassandra/1.0.6/apache-cassandra-1.0.6-src.tar.gz",
+    "checksum_alg": "sha1",
+    "checksum_url_suffix": ".sha1"
+  },
+  "leak_files": [
+    "src/java/org/apache/cassandra/db/compaction/CompactionTask.java"
+  ],
+  "leak_fd_kind": "file",
+  "run": {
+    "sessions": 1,
+    "max_triggers": 3000,
+    "fd_limit": 1024,
+    "measure_cmdline_contains": null
+  },
+  "upstream_source_page": "https://github.com/apache/cassandra/tree/cassandra-1.0.6"
+}

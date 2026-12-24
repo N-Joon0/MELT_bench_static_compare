@@ -1,0 +1,30 @@
+{
+  "num": 67,
+  "name": "67_ActiveMQ_6",
+  "issue": "AMQ-2478",
+  "jdk": "11",
+  "resource_class": "file",
+  "melt_bench_commit": "b744f7f",
+  "dist": {
+    "url": "https://archive.apache.org/dist/activemq/apache-activemq/5.3.0/apache-activemq-5.3.0-bin.tar.gz",
+    "dir": "apache-activemq-5.3.0",
+    "alg": "sha1",
+    "sha": "750abb2bf40f930818b904ec21041f15e78bd5f7"
+  },
+  "source": {
+    "url": "https://archive.apache.org/dist/activemq/apache-activemq/5.3.0/activemq-parent-5.3.0-source-release.tar.gz",
+    "checksum_alg": "sha1",
+    "checksum_url_suffix": ".sha1"
+  },
+  "leak_files": [
+    "activemq-core/src/main/java/org/apache/activemq/kaha/impl/async/DataFile.java"
+  ],
+  "leak_fd_kind": "file",
+  "run": {
+    "sessions": 1,
+    "max_triggers": 3000,
+    "fd_limit": 1024,
+    "measure_cmdline_contains": null
+  },
+  "upstream_source_page": "https://github.com/apache/activemq/tree/activemq-5.3.0"
+}

@@ -1,0 +1,30 @@
+{
+  "num": 88,
+  "name": "88_Flink_2",
+  "issue": "FLINK-24728",
+  "jdk": "11",
+  "resource_class": "file",
+  "melt_bench_commit": "b744f7f",
+  "dist": {
+    "url": "https://archive.apache.org/dist/flink/flink-1.13.5/flink-1.13.5-bin-scala_2.12.tgz",
+    "dir": "flink-1.13.5",
+    "alg": "sha512",
+    "sha": "52ba001148f1f15b20523b44c97dc902cbf9a37dc89584758a9539f62e7fb19ce94acec65eaf19566b490b0327de55676778371e2f31fd640e32c78ab330c29f"
+  },
+  "source": {
+    "url": "https://archive.apache.org/dist/flink/flink-1.13.5/flink-1.13.5-src.tgz",
+    "checksum_alg": "sha512",
+    "checksum_url_suffix": ".sha512"
+  },
+  "leak_files": [
+    "flink-table/flink-table-runtime-blink/src/main/java/org/apache/flink/table/filesystem/FileSystemTableSink.java"
+  ],
+  "leak_fd_kind": "file",
+  "run": {
+    "sessions": 1,
+    "max_triggers": 3000,
+    "fd_limit": 1024,
+    "measure_cmdline_contains": null
+  },
+  "upstream_source_page": "https://github.com/apache/flink/tree/release-1.13.5"
+}

@@ -1,0 +1,3 @@
+Upstream fix: apache/flink commit 3200e8ef43b3024b0b44f184dfa833d1aa7d7d75 "[FLINK-24728][table-runtime-blink] Close output stream in batch SQL file sink" (release-1.13 branch, 2021-12-17) (https://github.com/apache/flink/commit/3200e8ef43b3024b0b44f184dfa833d1aa7d7d75.patch, downloaded 2026-12-24).
+
+fix.patch is the FileSystemTableSink.java part of the upstream diff, unchanged (keep the FSDataOutputStream in a field and close it after the writer finishes). Dropped: the test files (TestFileSystem.java and three Scala ITCases). The commit is the release-1.13 backport of FLINK-24728, so it matches flink-1.13.5. patch -p1 --dry-run on the pristine flink-1.13.5 source is clean.

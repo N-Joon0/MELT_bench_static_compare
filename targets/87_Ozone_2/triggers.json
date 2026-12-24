@@ -1,0 +1,23 @@
+{
+ "_comment": "87_Ozone_2 (HDDS-2487): one trigger = one `ozone scmcli create` (strace EIO on the 4th fsync, the .container temp file) followed by k=150 UpdateContainer requests for the same open container over one standalone gRPC connection (driver/UpdateK.java) with strace EIO on every datanode fsync in that window; each update rewrites the .container file through ContainerDataYaml.createContainerFile, so the datanode leaves 1 + 150 .container streams open per trigger (driver/trig_up.sh).",
+ "triggers": [
+  {
+   "id": "leak_create_container_fsync_fails",
+   "group": "leak",
+   "adapter": "exec",
+   "timeout_s": 180,
+   "events_per_trigger": 1,
+   "spec": {
+    "ok_exit": [
+     0
+    ],
+    "cmd": [
+     "bash",
+     "/scenario/driver/trig_up.sh",
+     "{unique}",
+     "150"
+    ]
+   }
+  }
+ ]
+}

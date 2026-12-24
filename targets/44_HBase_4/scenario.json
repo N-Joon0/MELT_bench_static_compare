@@ -1,0 +1,13 @@
+{
+  "name": "44_HBase_4",
+  "issue_id": "HBASE-27547 (HBase 2.5.2 HRegion.warmupHRegion leaves the store files open on the destination RegionServer of a move)",
+  "port": 16030,
+  "health": {"kind": "tcp", "port": 16030},
+  "boot_script": "boot.sh",
+  "process_match": ["regionserver.HRegionServer"],
+  "triggers_file": "triggers.json",
+  "boot_timeout": 400,
+  "check_wait": 90,
+  "prepare": "bash /scenario/prepare.sh",
+  "prepare_timeout": 600
+}

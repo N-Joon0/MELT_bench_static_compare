@@ -1,0 +1,10 @@
+{
+  "num": 67,
+  "name": "67_ActiveMQ_6",
+  "lead_id": "R14-01",
+  "project": "Apache ActiveMQ (KahaDB journal, kaha.impl.async)",
+  "batch": 2,
+  "jdk": "11",
+  "resource_class_final": "file",
+  "gc_reclaim": "가능"
+}

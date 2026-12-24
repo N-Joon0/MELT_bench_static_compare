@@ -1,0 +1,10 @@
+{
+  "num": 87,
+  "name": "87_Ozone_2",
+  "lead_id": "R20-04",
+  "project": "Apache Ozone (datanode and Ozone Manager)",
+  "batch": 2,
+  "jdk": "11",
+  "resource_class_final": "file",
+  "gc_reclaim": "가능"
+}

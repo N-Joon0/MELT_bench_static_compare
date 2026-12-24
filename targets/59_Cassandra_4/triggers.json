@@ -1,0 +1,5 @@
+{"_comment": "59_Cassandra_4 (CASSANDRA-3616): one trigger = scenario trigger.sh (one row into each of the 40 column families cf0..cf39 that prepare.sh created and seeded, nodetool flush ks, nodetool compact ks): each of the 40 compactions leaves the extra writer's cfN-tmp-*-Data.db and -Index.db open, 80 fds per trigger (sessions 1 since 2026-12-23; survey trigger: 100 rows twice into cf, 2 fds). About 1.5 s per trigger (3 JVM starts).",
+ "triggers": [
+  {"id": "leak_compaction", "group": "leak", "adapter": "exec", "timeout_s": 180, "events_per_trigger": 1,
+   "spec": {"ok_exit": [0], "cmd": ["bash", "/scenario/trigger.sh", "{unique}"]}}
+]}

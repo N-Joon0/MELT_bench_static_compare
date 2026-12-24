@@ -1,0 +1,5 @@
+Upstream fix: apache/ozone commit 3869296e976a07f55c1510185ad9b27866c011d8 "HDDS-2487. Ensure streams are closed (#173)" (2019-11-15) (https://github.com/apache/ozone/commit/3869296e976a07f55c1510185ad9b27866c011d8.patch, downloaded 2026-12-24).
+
+fix.patch is the ContainerDataYaml.java part of the upstream diff (IOUtils.closeQuietly(out) in the finally block of createContainerFile, so the FileOutputStream is closed when flush or sync fails; plus StandardCharsets.UTF_8 and the two imports). It is regenerated against ozone-0.4.1-alpha (the upstream diff applies there with fuzz 2 on one context line; the regenerated diff applies cleanly).
+
+Dropped: the OmUtils.java hunk of the same commit (a stream in the OM DB checkpoint tar code of the Ozone Manager, not on the datanode container-update path of this scenario). commons-io (IOUtils) is in the shipped lib directory (commons-io-2.5.jar).

@@ -1,0 +1,13 @@
+{
+  "name": "59_Cassandra_4",
+  "issue_id": "CASSANDRA-3616 (Cassandra 1.0.6 CompactionTask.execute leaves the writer opened after the last row open)",
+  "port": 9160,
+  "health": {"kind": "tcp", "port": 9160},
+  "boot_script": "boot.sh",
+  "process_match": ["CassandraDaemon"],
+  "triggers_file": "triggers.json",
+  "boot_timeout": 240,
+  "check_wait": 60,
+  "prepare": "bash /scenario/prepare.sh",
+  "prepare_timeout": 400
+}

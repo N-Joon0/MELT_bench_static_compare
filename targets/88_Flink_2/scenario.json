@@ -1,0 +1,13 @@
+{
+  "name": "88_Flink_2",
+  "issue_id": "FLINK-24728 (Flink 1.13.5 FileSystemTableSink bulk writer OutputFormat never closes the part file stream)",
+  "port": 8081,
+  "health": {"kind": "tcp", "port": 8081},
+  "boot_script": "boot.sh",
+  "process_match": ["TaskManagerRunner"],
+  "triggers_file": "triggers.json",
+  "boot_timeout": 240,
+  "check_wait": 90,
+  "prepare": "bash /scenario/prepare.sh",
+  "prepare_timeout": 240
+}

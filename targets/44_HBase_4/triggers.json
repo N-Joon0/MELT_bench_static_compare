@@ -1,0 +1,6 @@
+{"_comment": "44_HBase_4 (HBASE-27547): one trigger = driver/MoveOnce.java (single-file launcher, client JVM inside the target container): move the only region of table t1 to the other RegionServer; the master sends the warmup RPC to the destination, HRegion.warmupHRegion opens the store file and never closes it (survey +19 fds over both RegionServers for 20 moves).",
+ "triggers": [
+  {"id": "leak_region_move", "group": "leak", "adapter": "exec", "timeout_s": 150, "events_per_trigger": 1,
+   "spec": {"ok_exit": [0], "env": {"JAVA_HOME": "/usr/lib/jvm/java-11-openjdk-amd64", "JAVA_TOOL_OPTIONS": "-XX:ActiveProcessorCount=2"},
+            "cmd": ["bash", "-c", "$JAVA_HOME/bin/java -cp \"/work/run/conf1:$(cat /work/run/cp.txt)\" /scenario/driver/MoveOnce.java 2>&1 | grep -q '^moved to'"]}}
+]}

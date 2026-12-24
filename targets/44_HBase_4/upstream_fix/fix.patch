@@ -1,0 +1,40 @@
+diff -ru a/hbase-server/src/main/java/org/apache/hadoop/hbase/regionserver/HRegion.java b/hbase-server/src/main/java/org/apache/hadoop/hbase/regionserver/HRegion.java
+--- a/hbase-server/src/main/java/org/apache/hadoop/hbase/regionserver/HRegion.java
++++ b/hbase-server/src/main/java/org/apache/hadoop/hbase/regionserver/HRegion.java
+@@ -7294,6 +7294,7 @@
+     }
+     HRegion r = HRegion.newHRegion(tableDir, wal, fs, conf, info, htd, null);
+     r.initializeWarmup(reporter);
++    r.close();
+   }
+ 
+   /**
+diff -ru a/hbase-server/src/main/java/org/apache/hadoop/hbase/regionserver/HStore.java b/hbase-server/src/main/java/org/apache/hadoop/hbase/regionserver/HStore.java
+--- a/hbase-server/src/main/java/org/apache/hadoop/hbase/regionserver/HStore.java
++++ b/hbase-server/src/main/java/org/apache/hadoop/hbase/regionserver/HStore.java
+@@ -243,6 +243,8 @@
+   // SFT implementations.
+   private final Supplier<StoreFileWriterCreationTracker> storeFileWriterCreationTrackerFactory;
+ 
++  private final boolean warmup;
++
+   /**
+    * Constructor
+    * @param family    HColumnDescriptor for this column
+@@ -290,6 +292,7 @@
+       this.compactionCheckMultiplier = DEFAULT_COMPACTCHECKER_INTERVAL_MULTIPLIER;
+     }
+ 
++    this.warmup = warmup;
+     this.storeEngine = createStoreEngine(this, this.conf, region.getCellComparator());
+     storeEngine.initialize(warmup);
+     // if require writing to tmp dir first, then we just return null, which indicate that we do not
+@@ -740,7 +743,7 @@
+           public Void call() throws IOException {
+             boolean evictOnClose =
+               getCacheConfig() != null ? getCacheConfig().shouldEvictOnClose() : true;
+-            f.closeStoreFile(evictOnClose);
++            f.closeStoreFile(!warmup && evictOnClose);
+             return null;
+           }
+         });

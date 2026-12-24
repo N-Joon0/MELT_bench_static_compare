@@ -1,0 +1,5 @@
+{"_comment": "67_ActiveMQ_6 (AMQ-2478): one trigger = one STOMP connection with k=50 persistent SENDs of 2000 bytes to queue r1401 (driver/send_many.py, python client started inside the target container). prepare.sh filled the first journal file data-1 to within 1.5 KB of maxFileLength 600000 and limited the file size of the broker (RLIMIT_FSIZE 500000), so every send needs the rotation to data-2, fails with ERROR File too large, and leaves the RandomAccessFile of data-2 open: 50 leaked fds per trigger (sessions 1 since 2026-12-23; survey trigger: one 240000-byte SEND, 1 fd).",
+ "triggers": [
+  {"id": "leak_stomp_send", "group": "leak", "adapter": "exec", "timeout_s": 60, "events_per_trigger": 1,
+   "spec": {"ok_exit": [0], "cmd": ["python3", "/scenario/driver/send_many.py", "{unique}", "50", "2000"]}}
+]}

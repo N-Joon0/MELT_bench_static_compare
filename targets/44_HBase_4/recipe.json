@@ -1,0 +1,35 @@
+{
+  "num": 44,
+  "name": "44_HBase_4",
+  "issue": "HBASE-27547",
+  "jdk": "11",
+  "resource_class": "file",
+  "melt_bench_commit": "b744f7f",
+  "dist": {
+    "url": "https://archive.apache.org/dist/hbase/2.5.2/hbase-2.5.2-hadoop3-bin.tar.gz",
+    "dir": "hbase-2.5.2-hadoop3",
+    "alg": "sha512",
+    "sha": "470a4ffe4e8d7df820e3f8e8b5b62461ec50c3667deccec35e49dd7d6256ba973d5a64ef45f8c5c36c8ecddc0bc97df007611f6f22bb60a4ddc58294faabd09d"
+  },
+  "source": {
+    "url": "https://archive.apache.org/dist/hbase/2.5.2/hbase-2.5.2-src.tar.gz",
+    "checksum_alg": "sha512",
+    "checksum_url_suffix": ".sha512"
+  },
+  "leak_files": [
+    "hbase-server/src/main/java/org/apache/hadoop/hbase/regionserver/HRegion.java"
+  ],
+  "leak_fd_kind": "file",
+  "run": {
+    "sessions": 1,
+    "max_triggers": 3000,
+    "fd_limit": 1024,
+    "measure_cmdline_contains": null
+  },
+  "upstream_source_page": "https://github.com/apache/hbase/tree/rel/2.5.2",
+  "evaluate_deps": "maven",
+  "arodnap": {
+    "jdk": "17",
+    "args": "--build-args=-Dhadoop.profile=3.0"
+  }
+}

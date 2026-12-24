@@ -1,0 +1,26 @@
+{
+ "_comment": "88_Flink_2 (FLINK-24728): one trigger = one sql-client session (embedded, batch mode) that runs ONE batch job with a statement set of k=120 INSERTs into 120 unpartitioned avro filesystem tables; each sink task's bulk-writer OutputFormat leaves its part file open in the TaskManager, so one trigger leaks k fds with one job's allocation. The table names carry the trigger's unique id via the statement file name.",
+ "triggers": [
+  {
+   "id": "leak_sql_insert",
+   "group": "leak",
+   "adapter": "exec",
+   "timeout_s": 120,
+   "events_per_trigger": 1,
+   "spec": {
+    "ok_exit": [
+     0
+    ],
+    "env": {
+     "JAVA_HOME": "/usr/lib/jvm/java-11-openjdk-amd64"
+    },
+    "cmd": [
+     "bash",
+     "/scenario/driver/ss88.sh",
+     "{unique}",
+     "120"
+    ]
+   }
+  }
+ ]
+}

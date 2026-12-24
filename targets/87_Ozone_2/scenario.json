@@ -1,0 +1,14 @@
+{
+  "name": "87_Ozone_2",
+  "issue_id": "HDDS-2487 (Ozone 0.4.1-alpha ContainerDataYaml.createContainerFile leaves the .container FileOutputStream open when sync fails; failure simulated with strace EIO on the datanode fsync of the create and of k=150 UpdateContainer requests)",
+  "port": 9882,
+  "health": {"kind": "tcp", "port": 9882},
+  "boot_script": "boot.sh",
+  "process_match": ["HddsDatanodeService"],
+  "triggers_file": "triggers.json",
+  "boot_timeout": 300,
+  "check_wait": 60,
+  "prepare": "bash /scenario/prepare.sh",
+  "prepare_timeout": 400,
+  "docker": {"cap_add": ["SYS_PTRACE"]}
+}

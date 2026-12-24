@@ -1,0 +1,11 @@
+Upstream fix: apache/hbase commit 45fd3f628ab2ec2268c6449b62a85e7178f511b6 "HBASE-27547 Close store file readers after region warmup" (2023-01-28) (https://github.com/apache/hbase/commit/45fd3f628ab2ec2268c6449b62a85e7178f511b6.patch, downloaded 2026-12-24).
+
+fix.patch is a small BACKPORT of the upstream diff to hbase-2.5.2.
+
+Kept: HRegion.warmupHRegion calls r.close() after initializeWarmup (this closes the store file readers that the warmup opened, the leak fix), and all HStore.java hunks (the new warmup field, so that closing the warmup region does not evict the block cache: closeStoreFile(!warmup && evictOnClose)).
+
+Changed: upstream also changes the return type of warmupHRegion from void to HRegion and returns r (for its new test). The backport keeps void. Reason: sc.py compiles and swaps only the files in the patch, so RSRpcServices (the only caller, not recompiled) still calls warmupHRegion with the void descriptor and would fail with NoSuchMethodError if the return type changed. The caller ignores the result, so the behaviour is the same.
+
+Dropped: TestWarmupRegion.java (test) and the addendum commit 2167e8e3ef02141646f3c5fa4fd46e8314e6a077 (a test import only).
+
+Checks: patch -p1 --dry-run on the pristine hbase-2.5.2 source is clean (the upstream diff itself also applies there, at offset -479).

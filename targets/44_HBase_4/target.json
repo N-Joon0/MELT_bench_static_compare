@@ -1,0 +1,10 @@
+{
+  "num": 44,
+  "name": "44_HBase_4",
+  "lead_id": "R08-23",
+  "project": "Apache HBase RegionServer",
+  "batch": 2,
+  "jdk": "11",
+  "resource_class_final": "file",
+  "gc_reclaim": "가능"
+}

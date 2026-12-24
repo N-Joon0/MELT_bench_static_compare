@@ -1,0 +1,30 @@
+diff -ru a/flink-table/flink-table-runtime-blink/src/main/java/org/apache/flink/table/filesystem/FileSystemTableSink.java b/flink-table/flink-table-runtime-blink/src/main/java/org/apache/flink/table/filesystem/FileSystemTableSink.java
+--- a/flink-table/flink-table-runtime-blink/src/main/java/org/apache/flink/table/filesystem/FileSystemTableSink.java
++++ b/flink-table/flink-table-runtime-blink/src/main/java/org/apache/flink/table/filesystem/FileSystemTableSink.java
+@@ -416,15 +416,15 @@
+             private static final long serialVersionUID = 1L;
+ 
+             private transient BulkWriter<RowData> writer;
++            private transient FSDataOutputStream stream;
+ 
+             @Override
+             public void configure(Configuration parameters) {}
+ 
+             @Override
+             public void open(int taskNumber, int numTasks) throws IOException {
+-                this.writer =
+-                        factory.create(
+-                                path.getFileSystem().create(path, FileSystem.WriteMode.OVERWRITE));
++                this.stream = path.getFileSystem().create(path, FileSystem.WriteMode.OVERWRITE);
++                this.writer = factory.create(stream);
+             }
+ 
+             @Override
+@@ -436,6 +436,7 @@
+             public void close() throws IOException {
+                 writer.flush();
+                 writer.finish();
++                stream.close();
+             }
+         };
+     }

@@ -1,0 +1,3 @@
+Upstream fix: apache/cassandra commit c6e1e5029bdc6c0391822f0bf7015bdefa3230f0 "Avoid creating empty and non-cleaned write during compaction" (CASSANDRA-3616, 2011-12-19) (https://github.com/apache/cassandra/commit/c6e1e5029bdc6c0391822f0bf7015bdefa3230f0.patch, downloaded 2026-12-24).
+
+fix.patch is the CompactionTask.java part of the upstream diff, unchanged (the if (nni.hasNext()) guard, so no new empty compaction writer is opened after the last row). Dropped: the CHANGES.txt line. patch -p1 --dry-run on the pristine apache-cassandra-1.0.6-src source is clean.

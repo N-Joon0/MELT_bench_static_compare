@@ -1,0 +1,10 @@
+{
+  "num": 88,
+  "name": "88_Flink_2",
+  "lead_id": "R20-06",
+  "project": "Apache Flink (Table/SQL batch file sink)",
+  "batch": 2,
+  "jdk": "11",
+  "resource_class_final": "file",
+  "gc_reclaim": "가능"
+}
