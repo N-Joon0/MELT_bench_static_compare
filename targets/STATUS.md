@@ -2,6 +2,7 @@
 
 Reference numbers of the maintainer's host (512 CPUs, other experiments running at the same time, so the EMFILE counts vary from run to run).
 `EMFILE at a / b` = leak triggers until EMFILE of the original / of the rebuilt unpatched build. `budget_triggers` is the fixed budget `evaluate` sends (1.5 x the larger count, rounded up to 100).
+Since 2026-12-24 `oracle` and `arodnap --evaluate` / `arodnap-paper --evaluate` send this fixed budget too. The upstream-fix oracles in the table below were run before that with the old rule max(1.5 x original count, original + 100), so their trigger counts differ from `budget_triggers` (a few % lower for the large targets, higher for targets that reach EMFILE within about 200 triggers); every one of them is PASS, they are not rerun.
 Your own `baseline` writes `results/<target>/reference.json`; compare it with this table. `FAIL` or `not run` here means: not confirmed yet, not that the target is wrong.
 
 **What the maintainer confirmed (and nothing more):** for every target below the download works, the server boots with our settings (`prepare.sh` included), and the leak trigger runs with the target's sessions (60 triggers, few failures, growing fd count).

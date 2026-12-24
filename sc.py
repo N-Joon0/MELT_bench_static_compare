@@ -654,7 +654,7 @@ def cmd_oracle(a):
     t = resolve(a.target)
     a.patched_dir = oracle_tree(t)
     a.tag = a.tag or "oracle"
-    a.factor, a.max_triggers, a.force = 1.5, None, False
+    a.factor, a.max_triggers, a.force = None, None, False                 # the fixed budget of the target (reference.json budget_triggers), as evaluate --patch
     cmd_evaluate(a)
 
 
@@ -1108,7 +1108,7 @@ def cmd_arodnap(a):
     if r.returncode != 0 or not touched:
         sys.exit(1)
     if a.evaluate:
-        a.patch, a.patched_dir, a.factor, a.max_triggers, a.tag, a.force = patch, None, 1.5, None, a.tag or "arodnap", False
+        a.patch, a.patched_dir, a.factor, a.max_triggers, a.tag, a.force = patch, None, None, None, a.tag or "arodnap", False   # fixed budget, the same as evaluate --patch
         cmd_evaluate(a)
 
 
@@ -1283,7 +1283,7 @@ def cmd_arodnap_paper(a):
     if verdict:
         sys.exit(1)
     if a.evaluate:
-        a.patch, a.patched_dir, a.factor, a.max_triggers, a.tag, a.force = patch, None, 1.5, None, a.tag or "arodnap_paper", False
+        a.patch, a.patched_dir, a.factor, a.max_triggers, a.tag, a.force = patch, None, None, None, a.tag or "arodnap_paper", False   # fixed budget, the same as evaluate --patch
         cmd_evaluate(a)
 
 
