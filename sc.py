@@ -12,6 +12,7 @@ Typical use (see README.md):
   sc.py fetch 6                                   download distribution and source (checksummed), set the target up
   sc.py baseline 6                                reference runs: original jars -> EMFILE at N triggers; rebuilt unpatched jars -> must reproduce it (control)
   sc.py evaluate 6 --patched-dir DIR              patched source -> compile -> swap -> same scenario -> PASS when EMFILE does not occur and the fd growth is gone
+  sc.py jdk-emfile                                download, patch and build the EMFILE-note JDKs once (tools/jdk-emfile/jdk/<v>L)
 Single steps: up, reset, build, boot, exhaust, stop, status, rm, src-path, list.
 Target = number (6), name (Jena) or directory name (6_Jena).
 """
@@ -34,6 +35,7 @@ IMAGE = "sc-runtime:1"
 PAPER_IMAGE = "sc-arodnap-paper:1"            # PAPER version of Arodnap (artifact code, Java 11): image/Dockerfile.arodnap_paper
 PAPER_COMMIT = "artifact zenodo 17211684"     # provenance: third_party/arodnap_paper/SOURCE.txt
 PAPER_SRC = f"{ROOT}/third_party/arodnap_paper"   # verbatim copy of /workspace/code of the paper artifact (binaries: fetch_binaries.py)
+JDKBUILD_IMAGE = "sc-jdkbuild:1"             # build image of the EMFILE-note JDKs (image/Dockerfile.jdkbuild, `sc.py jdk-emfile`)
 TOOL_IMAGE = "sc-arodnap:1"                 # image of the static analysis + patch tool (image/Dockerfile.arodnap); never runs a server
 ARODNAP_VERSION = "0.1.0"
 ARODNAP_ZIP_URL = f"https://github.com/typetools/arodnap/releases/download/v{ARODNAP_VERSION}/arodnap-{ARODNAP_VERSION}-bin.zip"
@@ -142,6 +144,48 @@ def require_note_jdk(t):
 # ------------------------------------------------------------------ commands
 def cmd_image(a):
     run(["docker", "build", "-t", IMAGE, f"{ROOT}/image"], capture=False)
+
+
+def note_jdk_ok(d):
+    lj = f"{d}/lib/libjava.so"
+    return os.path.isfile(lj) and b"EMFILE_NOTE_FILE" in open(lj, "rb").read()
+
+
+def cmd_jdk_emfile(a):
+    """Download the pinned OpenJDK source of each version, apply the EMFILE-note patch, build and verify it, deploy to <root>/<v> (tools/jdk-emfile/build.sh,
+    run in a container of image/Dockerfile.jdkbuild). Default versions: the <jdk>L of every target. Downloads stay in tools/jdk-emfile/dl, build trees in src/."""
+    vers = a.versions or sorted({f"{recipe(t)['jdk']}L" for t in targets()}, key=lambda v: int(v.rstrip("L")))
+    for v in vers:
+        if v not in ("11L", "17L", "21L", "25L"):
+            raise SystemExit(f"unknown version {v} (11L, 17L, 21L, 25L)")
+    root = os.path.realpath(emfile_jdk_root())
+    tools = f"{ROOT}/tools/jdk-emfile"
+    todo = []
+    for v in vers:
+        if note_jdk_ok(f"{root}/{v}"):
+            log(f"jdk-emfile {v}: {root}/{v} is there (EMFILE note code present), skipped")
+        elif os.path.exists(f"{root}/{v}"):
+            raise SystemExit(f"{root}/{v} exists but is not a patched JDK: remove it first (containers that mount it must be recreated afterwards)")
+        else:
+            todo.append(v)
+    if not todo:
+        return
+    if run(["docker", "image", "inspect", IMAGE], check=False).returncode != 0:
+        raise SystemExit(f"image {IMAGE} missing: run `sc.py image` first")
+    if a.rebuild_image or run(["docker", "image", "inspect", JDKBUILD_IMAGE], check=False).returncode != 0:
+        run(["docker", "build", "-t", JDKBUILD_IMAGE, "-f", f"{ROOT}/image/Dockerfile.jdkbuild", f"{ROOT}/image"], capture=False)
+    os.makedirs(root, exist_ok=True)
+    jobs = str(a.jobs or min(os.cpu_count() or 4, 96))
+    for v in todo:
+        log(f"jdk-emfile {v}: fetch, patch, build ({jobs} jobs), deploy to {root}/{v}, verify")
+        cmd = ["docker", "run", "--rm", "--name", f"sc-jdkbuild-{v}", "-e", f"JOBS={jobs}", "-e", f"DEST=/jdk-out/{v}",
+               "-e", "NOTE_READER=/sc-lib/sc_emfile_note.py", "-v", f"{host_path(tools)}:/jdk-emfile", "-v", f"{host_path(root)}:/jdk-out",
+               "-v", f"{host_path(ROOT + '/lib')}:/sc-lib:ro", JDKBUILD_IMAGE, "bash", "/jdk-emfile/build.sh", v]
+        r = run(cmd, capture=False, check=False)
+        if r.returncode != 0 or not note_jdk_ok(f"{root}/{v}"):
+            raise SystemExit(f"jdk-emfile {v} failed (exit {r.returncode}); the build tree stays in {tools}/src/{v}, rerun after fixing (finished steps are skipped)")
+        log(f"jdk-emfile {v}: OK ({root}/{v}/BUILD_INFO)")
+    log("containers created before the JDK was in place still have the stock JDK: sc.py rm T --yes && sc.py up T")
 
 
 def cmd_list(a):
@@ -942,6 +986,11 @@ def main():
     sp = ap.add_subparsers(dest="cmd", required=True)
     sp.add_parser("image").set_defaults(f=cmd_image)
     sp.add_parser("list").set_defaults(f=cmd_list)
+    p = sp.add_parser("jdk-emfile", help="download, patch and build the EMFILE-note JDKs into tools/jdk-emfile/jdk/<v> (needed by baseline / evaluate)")
+    p.add_argument("versions", nargs="*", help="11L 17L 21L 25L (default: the ones the targets use)")
+    p.add_argument("--jobs", type=int, help="make jobs (default min(cpus, 96))")
+    p.add_argument("--rebuild-image", action="store_true", help=f"rebuild {JDKBUILD_IMAGE} first")
+    p.set_defaults(f=cmd_jdk_emfile)
     sp.add_parser("arodnap-paper-image", help=f"build the tool image {PAPER_IMAGE} (paper version of Arodnap, Java 11)").set_defaults(f=cmd_arodnap_paper_image)
     sp.add_parser("arodnap-image", help=f"build the tool image {TOOL_IMAGE} (Arodnap runs there, outside the target containers)").set_defaults(f=cmd_arodnap_image)
     for n, f in (("up", cmd_up), ("fetch", cmd_fetch), ("reset", cmd_reset), ("stop", cmd_stop), ("src-path", cmd_src_path)):

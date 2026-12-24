@@ -15,7 +15,7 @@
 /image/Dockerfile.arodnap_paper
 
 # Patched (EMFILE note) JDKs: built by tools/jdk-emfile/build.sh or unpacked from a copy (about 330 MB per JDK); sources and downloads of the build
-/tools/jdk-emfile/jdk
+/tools/jdk-emfile/jdk*
 /tools/jdk-emfile/src/
 /tools/jdk-emfile/dl/
 /tools/jdk-emfile/*.tar*

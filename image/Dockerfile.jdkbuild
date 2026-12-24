@@ -1,0 +1,13 @@
+# Build image of the EMFILE-note JDKs (tools/jdk-emfile/build.sh, run by `sc.py jdk-emfile`). Based on the runtime image, so the boot JDKs and the
+# conf/ + lib/security copied into the patched JDK are exactly the JDKs the target containers have. Package list = step_deps of build.sh.
+FROM sc-runtime:1
+
+RUN apt-get update \
+ && apt-get install -y --no-install-recommends \
+      autoconf build-essential dpkg-dev file patch unzip zip xz-utils ca-certificates-java libasound2-dev libcups2-dev libfontconfig-dev \
+      libfreetype-dev libgif-dev libharfbuzz-dev libjpeg-dev liblcms2-dev libpcsclite-dev libpng-dev libx11-dev libxext-dev libxrandr-dev \
+      libxrender-dev libxt-dev libxtst-dev zlib1g-dev \
+ && rm -rf /var/lib/apt/lists/*
+
+WORKDIR /jdk-emfile
+CMD ["sleep", "infinity"]

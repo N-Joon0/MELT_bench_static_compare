@@ -14,12 +14,15 @@ Once per machine:
 git clone https://github.com/N-Joon0/MELT_bench_static_compare.git && cd MELT_bench_static_compare
 python3 sc.py image               # image sc-runtime:1 (Ubuntu 22.04, JDK 11/17/21/25)
 python3 sc.py arodnap-image       # tool image sc-arodnap:1
+python3 sc.py jdk-emfile          # EMFILE-note JDKs 11L/17L/21L/25L -> tools/jdk-emfile/jdk/   (network; 11L took 6 min with 96 make jobs, most of it downloads)
 bash third_party/arodnap_ext/build.sh   # Arodnap v0.1.0 (pinned commit) + MELT_ext.diff -> arodnap_ext/   (JDK 21, Maven, network)
 ```
 The patched JDKs (EMFILE note, required by `baseline` and `evaluate`) go to `tools/jdk-emfile/jdk/<jdk>L` (11L, 17L, 21L, 25L; not tracked, about 330 MB each).
-Either unpack a copy made on a machine that has them (`tar -C tools/jdk-emfile/jdk -cJf jdk-emfile-L.tar.xz 11L 17L 21L 25L` there,
-`mkdir -p tools/jdk-emfile/jdk && tar -C tools/jdk-emfile/jdk -xJf jdk-emfile-L.tar.xz` here), or build them: `bash tools/jdk-emfile/build.sh 11L`
-(and 17L, 21L, 25L; pinned sources, downloads plus 2 to 3 GB of build tree per JDK, needs the boot JDKs named in the script). `SC_EMFILE_JDK_ROOT` points to another root.
+Build them once with `python3 sc.py jdk-emfile` (after `sc.py image`): for each version it downloads the pinned Ubuntu 22.04 OpenJDK source package
+(sha256-checked), applies `tools/jdk-emfile/patches/`, builds it in a container of `image/Dockerfile.jdkbuild` (boot JDK, `conf/` and certificates = the
+JDKs of sc-runtime:1), deploys it and checks that a real EMFILE writes a note. Needs network and about 4 GB of disk per JDK (`tools/jdk-emfile/dl`, `src`);
+an already built JDK is skipped. Instead of building, a copy made on another machine can be unpacked (`tar -C tools/jdk-emfile/jdk -cJf jdk-emfile-L.tar.xz
+11L 17L 21L 25L` there, `mkdir -p tools/jdk-emfile/jdk && tar -C tools/jdk-emfile/jdk -xJf jdk-emfile-L.tar.xz` here). `SC_EMFILE_JDK_ROOT` points to another root.
 Containers created before the JDK was in place have the stock JDK: `python3 sc.py rm T --yes && python3 sc.py up T`.
 Per target (a target is a number, a name or a directory name; `python3 sc.py list` shows all):
 ```

@@ -14,6 +14,8 @@
 # The patch is one hook in libjava (jni_util_md.c, getErrorString): every EMFILE is recorded in a memory-mapped file named by the
 # environment variable EMFILE_NOTE_FILE. Nothing is added to the successful open paths.
 # deploy refuses to overwrite an existing DEST: running containers have it bind-mounted.
+# MELT_bench_static_compare: copied from MELT_bench tools/jdk-emfile (2026-12-24); `sc.py jdk-emfile` runs it inside the build image image/Dockerfile.jdkbuild
+# (boot JDKs, conf/ and certificates = the JDKs of sc-runtime:1, build packages installed). Only 11L, 17L, 21L, 25L are used by sc.py.
 set -euo pipefail
 
 HERE="$(cd "$(dirname "$0")" && pwd)"
@@ -251,7 +253,7 @@ EOF
   "$DEST/bin/javac" -d "$t" "$t/T.java"
   local out; out="$(cd "$t" && ulimit -n 64 && EMFILE_NOTE_FILE="$t/note" "$DEST/bin/java" -cp "$t" T)"
   echo "$out"
-  local res; res="$(python3 -I "$HERE/../../scripts/emfile_note_read.py" "$t/note")"
+  local res; res="$(python3 -I "${NOTE_READER:-$HERE/../../lib/sc_emfile_note.py}" "$t/note")"
   echo "$res"
   echo "$res" | grep -Eq 'total=[1-9]' || die "no EMFILE recorded in the note file"
   rm -rf "$t"
