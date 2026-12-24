@@ -10,7 +10,7 @@
 # Sources (pinned by sha256):
 #   11, 17, 21: the Ubuntu 22.04 source packages of exactly the JDK builds inside the runtime image (hbc-newbench:1:
 #               11.0.32.1+1, 17.0.20.1+1, 21.0.12.1+1). Superseded versions are gone from the Ubuntu pool, so Launchpad is tried too.
-#   25:         the upstream OpenJDK tag jdk-25.0.2+10 (GitHub openjdk/jdk25u), the build of /root/jdks/jdk25 used in the survey.
+#   25:         the upstream OpenJDK tag jdk-25.0.2+10 (GitHub openjdk/jdk25u), the JDK 25 build used in the MELT_bench survey.
 # The patch is one hook in libjava (jni_util_md.c, getErrorString): every EMFILE is recorded in a memory-mapped file named by the
 # environment variable EMFILE_NOTE_FILE. Nothing is added to the successful open paths.
 # deploy refuses to overwrite an existing DEST: running containers have it bind-mounted.
@@ -44,7 +44,7 @@ case "$V" in
     KIND=ubuntu; PKG=openjdk-17; UVER="17.0.20.1+1-1~22.04"; OVER="17.0.20.1+1"; EXPECT=17.0.20.1
     MIRRORS=("$LP/$PKG/$UVER")
     FILES=("@17")        # filled from FILES_17 below
-    BOOT_CANDIDATES=(/usr/lib/jvm/java-17-openjdk-amd64 /root/jdks/jdk17_h/java-17-openjdk-amd64)
+    BOOT_CANDIDATES=(/usr/lib/jvm/java-17-openjdk-amd64)
     CONF_FROM=""; MOUNT_AT=/usr/lib/jvm/java-17-openjdk-amd64
     VERSION_ARGS=(--with-version-pre= --with-version-build=1 --with-version-opt=ubuntu-22.04 --with-pcsclite=system)
     ;;
@@ -62,7 +62,7 @@ case "$V" in
     TARBALL="jdk25u-jdk-25.0.2+10.tar.gz"
     TAR_URL="https://github.com/openjdk/jdk25u/archive/refs/tags/jdk-25.0.2%2B10.tar.gz"
     TAR_SHA="@25"
-    BOOT_CANDIDATES=(/usr/lib/jvm/java-25-openjdk-amd64 /root/jdks/jdk25)
+    BOOT_CANDIDATES=(/usr/lib/jvm/java-25-openjdk-amd64)
     CONF_FROM=""; MOUNT_AT=/jdks/jdk25; PATCH_NAME=emfile_note_jnienv.patch
     VERSION_ARGS=(--with-version-pre= --with-version-build=10 --with-version-opt=)
     ;;
@@ -76,18 +76,18 @@ case "$V" in
           BOOT_CANDIDATES=(/usr/lib/jvm/java-11-openjdk-amd64); CONF_FROM=/usr/lib/jvm/java-11-openjdk-amd64 ;;
       17) PKG=openjdk-17; UVER="17.0.21.1+2-1~22.04.1"; OVER="17.0.21.1+2"; EXPECT=17.0.21.1; POOL=universe; B=2
           SHAS=(40c1bb4cfdfd3b3f476a60b66b01317d5c772c8f9e903cad7158a8fa8da0b712 2ba6b38f209bb28786a42c2c24e1027d9f85ef65bbe03fa8a220b061f28cc078 8cced03377e1be97613ef0fe2f46e3c88399099bf3b776dff04daab50e8ab3e4 3fb8083be7e0062b97d78eaff64e886d2b8d353565c68de518deeb4e23468da2)
-          BOOT_CANDIDATES=(/usr/lib/jvm/java-17-openjdk-amd64 /root/jdks/jdk17_h/java-17-openjdk-amd64); CONF_FROM="" ;;
+          BOOT_CANDIDATES=(/usr/lib/jvm/java-17-openjdk-amd64); CONF_FROM="" ;;
       21) PKG=openjdk-21; UVER="21.0.13.1+2-1~22.04.1"; OVER="21.0.13.1+2"; EXPECT=21.0.13.1; POOL=universe; B=2
           SHAS=(a92fb3c8db108ba36471f441ee61c829cfb22c03999dfd26977c88132eeb6349 f778e852a4de9dbc8a823a503ed776c40b4bfb5098019459f89983056d840a7d 1f898f555f8f114f5455f0d9d13ae6441356d9b8c5214b98da27ca235c47d594 3fb8083be7e0062b97d78eaff64e886d2b8d353565c68de518deeb4e23468da2)
           BOOT_CANDIDATES=(/usr/lib/jvm/java-21-openjdk-amd64); CONF_FROM=/usr/lib/jvm/java-21-openjdk-amd64 ;;
       25) PKG=openjdk-25; UVER="25.0.5.1+2-1~22.04.1"; OVER="25.0.5.1+2"; EXPECT=25.0.5; POOL=universe; B=2
           SHAS=(a2c962c5270baaace9bc214f69d98dd0125b69ccd475d0ecb2364d887b284409 4eca0ddb237c1602588551dc87a338b48fed6e1ff27f6617831f06c6a68c927d ab8bbc79732d4d51cf931b9639cc010911b88ec8bf7c77659d49ca85471e7cb2 3fb8083be7e0062b97d78eaff64e886d2b8d353565c68de518deeb4e23468da2)
-          BOOT_CANDIDATES=(/usr/lib/jvm/java-25-openjdk-amd64 /root/jdks/jdk25); CONF_FROM="" ;;
+          BOOT_CANDIDATES=(/usr/lib/jvm/java-25-openjdk-amd64); CONF_FROM="" ;;
     esac
     MIRRORS=("http://security.ubuntu.com/ubuntu/pool/$POOL/o/$PKG" "http://archive.ubuntu.com/ubuntu/pool/$POOL/o/$PKG" "$LP/$PKG/$UVER")
     FILES=("${PKG}_${OVER}.orig.tar.xz|${SHAS[0]}" "${PKG}_${UVER}.debian.tar.xz|${SHAS[1]}" "${PKG}_${UVER}.dsc|${SHAS[2]}")
     [ "${SHAS[3]}" = 0 ] || FILES+=("${PKG}_${OVER}.orig-googletest.tar.xz|${SHAS[3]}")
-    MOUNT_AT=/usr/lib/jvm/java-$V0-openjdk-amd64; [ "$V0" = 25 ] && MOUNT_AT=/jdks/jdk25
+    MOUNT_AT=/usr/lib/jvm/java-$V0-openjdk-amd64   # sc.py mounts <v>L there (25L too)
     VERSION_ARGS=(--with-version-pre= --with-version-build=$B --with-version-opt=ubuntu-22.04)
     [ "$V0" = 11 ] && VERSION_ARGS+=(--with-pcsclite=system) || VERSION_ARGS+=(--with-pcsclite=system)
     case "$V0" in 21|25) PATCH_NAME=emfile_note_jnienv.patch ;; esac
