@@ -30,5 +30,9 @@
   ],
   "compile_classpath_dirs": [
     "apache-tomcat-9.0.98/lib"
-  ]
+  ],
+  "arodnap": {
+    "jdk": "17",
+    "module_build": {}
+  }
 }

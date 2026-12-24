@@ -24,5 +24,24 @@
     "fd_limit": 1024,
     "measure_cmdline_contains": null
   },
-  "upstream_source_page": "https://archive.apache.org/dist/activemq/apache-activemq/5.2.0/apache-activemq-5.2.0-src.tar.gz (activemq side, JournalPersistenceAdapterFactory.createJournal); activeio side at https://github.com/apache/activemq-activeio/tree/activeio-3.1.0"
+  "upstream_source_page": "https://archive.apache.org/dist/activemq/apache-activemq/5.2.0/apache-activemq-5.2.0-src.tar.gz (activemq side, JournalPersistenceAdapterFactory.createJournal); activeio side at https://github.com/apache/activemq-activeio/tree/activeio-3.1.0",
+  "arodnap": {
+    "jdk": "17",
+    "module_build": {
+      "fetch_jars": [
+        {
+          "maven": "geronimo:geronimo-kernel:1.0",
+          "sha1": "c9947ab8d2c89c3c68d0b64d69107573bce54d8b"
+        },
+        {
+          "maven": "geronimo:geronimo-j2ee:1.0",
+          "sha1": "dfe86867e4dd2f7199008ad411bdd163caeb4411"
+        },
+        {
+          "maven": "howl:howl-logger:0.1.8",
+          "sha1": "0fc9d0c21602862147c3f9be8678c8194aa3a9d7"
+        }
+      ]
+    }
+  }
 }

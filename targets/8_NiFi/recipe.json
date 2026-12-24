@@ -26,5 +26,11 @@
     "fd_limit": 1024,
     "measure_cmdline_contains": null
   },
-  "upstream_source_page": "https://github.com/apache/nifi/tree/nifi-0.4.1"
+  "upstream_source_page": "https://github.com/apache/nifi/tree/nifi-0.4.1",
+  "arodnap": {
+    "jdk": "17",
+    "module_build": {
+      "nifi_owner": "nifi-standard-nar"
+    }
+  }
 }

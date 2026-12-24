@@ -38,6 +38,8 @@ python3 sc.py stop 18
 1. **fetch**: downloads the shipped server and the source of the same version into `.cache/`, `pristine/T/` (never run) and `src/T/`.
 2. **baseline**: boots the server with `nofile 1024`, sends the leak trigger (with the target's sessions) until EMFILE. Run 1 uses the original jars, run 2 (control) the rebuilt, unpatched leak files swapped into the jars; both must reach EMFILE.
    Writes `results/T/reference.json` with `control_verdict` and the fixed trigger budget `budget_triggers` (1.5 x the larger EMFILE count, rounded up to 100).
+   `reference.json` names the EMFILE rule it was made under (`"criterion": "real"`); `evaluate` refuses any other rule. A new baseline first copies the
+   previous file to `results/T/reference_history/<time>_<criterion>.json` (files from before the field existed count as `fd`).
 
 **What counts as EMFILE (since 2026-12-22, user decision; the same rule as MELT_bench `tuned_leak`).** Only a real EMFILE counts: a note of the patched JDK
 (`tools/jdk-emfile/jdk/<jdk>L` of this repository, mounted over the image JDK when the container is created; `SC_EMFILE_JDK_ROOT` overrides the root) or a
@@ -61,6 +63,15 @@ with no real EMFILE observed; all reference runs were redone under the new rule.
 ## Arodnap
 - `--ext` = upstream typetools/arodnap v0.1.0 plus `third_party/arodnap_ext/MELT_ext.diff` (JDK 11/17/21 compatibility only). Heap `-Xmx64g`, no time limit.
 - Fixes that only make a project build (JDK, pom edits) are allowed, on the **copy** only: `targets/T/arodnap_prepare.sh` and the recipe key `arodnap` (`jdk`, `args`); write them down in `targets/STATUS.md`.
+- Targets whose project build cannot run (old build tools, missing repositories) use a **module build**: recipe key `arodnap.module_build`. `sc.py arodnap`
+  then writes `build.sh` into the copy: `javac` of the **whole** module of each leak file (never a narrower scope) against every jar of the shipped
+  distribution (`lib_dist/`, jars of `.nar` / `.war` in a subdir each) plus `fetch_jars`, compile-only jars the distribution lacks, pinned by Maven
+  coordinate and sha1 and downloaded into `.cache/jars/` (no jar file is in the repository). Optional keys: `modules`, `cp_front`, `cp_back` (classpath
+  order, e.g. shaded fat jars last), `nifi_owner` (NiFi class-loader order), `release` (default 11) or `source` (`-source/-target` instead of
+  `--release`) with `javac_args` (e.g. `--add-exports=java.base/sun.nio.ch=ALL-UNNAMED` for code that uses JDK internals). The module of a leak file is
+  its directory minus the path of its `package` declaration. A jar outside Maven Central: `"url"` instead of `"maven"` (`arodnap-input --jar-url`).
+  Make and test it with `sc.py arodnap-input T [--jar G:A:V ...] [--front ...] [--back ...] --check` (lists the missing packages of a failed build); `--write`
+  puts the key into `recipe.json`.
 - A failure **inside** Arodnap (analysis, transformations, memory) is not repaired: it is the result of that target (`summary.json`: `FAIL_TOOL` or `FAIL_NO_PATCH`).
 - `sc.py arodnap-paper` is a reference experiment that exists only on the maintainer's disk; ignore it.
 

@@ -30,5 +30,22 @@
     "fd_limit": 1024,
     "measure_cmdline_contains": null
   },
-  "upstream_source_page": "https://archive.apache.org/dist/phoenix/apache-phoenix-4.14.1-HBase-1.4/src/apache-phoenix-4.14.1-HBase-1.4-src.tar.gz (sha512 920a88af099e118cb39b4426288e1cf1c2c2c706ca36137a1cc2f36c36b4bd1cd3011892d82d30513be593ce0674c43a176c6d28fd7555ec1e2e2875bcd738cd, published .sha512, equal); tag v4.14.1-HBase-1.4. Second system HBase 1.4.8 https://archive.apache.org/dist/hbase/1.4.8/hbase-1.4.8-bin.tar.gz sha512 84473a7a971ae95f407cf9c9ab9024d5802c44d5284814f141805dce67a483526348d075b4958d97b10a808c87c88244f7c69387852cabadce2f86314f0a8eb2 (published .sha512, equal)"
+  "upstream_source_page": "https://archive.apache.org/dist/phoenix/apache-phoenix-4.14.1-HBase-1.4/src/apache-phoenix-4.14.1-HBase-1.4-src.tar.gz (sha512 920a88af099e118cb39b4426288e1cf1c2c2c706ca36137a1cc2f36c36b4bd1cd3011892d82d30513be593ce0674c43a176c6d28fd7555ec1e2e2875bcd738cd, published .sha512, equal); tag v4.14.1-HBase-1.4. Second system HBase 1.4.8 https://archive.apache.org/dist/hbase/1.4.8/hbase-1.4.8-bin.tar.gz sha512 84473a7a971ae95f407cf9c9ab9024d5802c44d5284814f141805dce67a483526348d075b4958d97b10a808c87c88244f7c69387852cabadce2f86314f0a8eb2 (published .sha512, equal)",
+  "arodnap": {
+    "jdk": "17",
+    "module_build": {
+      "fetch_jars": [
+        {
+          "maven": "com.lmax:disruptor:3.3.6",
+          "sha1": "09bfca4ee4f691f3737b3f4f006d0c4770f178eb"
+        }
+      ],
+      "cp_front": [
+        "lib_extra/disruptor-3.3.6.jar"
+      ],
+      "cp_back": [
+        "lib_dist/*phoenix*.jar"
+      ]
+    }
+  }
 }

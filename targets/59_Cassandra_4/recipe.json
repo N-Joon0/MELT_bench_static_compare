@@ -26,5 +26,20 @@
     "fd_limit": 1024,
     "measure_cmdline_contains": null
   },
-  "upstream_source_page": "https://github.com/apache/cassandra/tree/cassandra-1.0.6"
+  "upstream_source_page": "https://github.com/apache/cassandra/tree/cassandra-1.0.6",
+  "arodnap": {
+    "jdk": "17",
+    "module_build": {
+      "fetch_jars": [
+        {
+          "maven": "org.apache.hadoop:hadoop-core:0.20.203.0",
+          "sha1": "021ec7ac37917e18cb3c161a88c7281754b3c6d4"
+        },
+        {
+          "maven": "net.java.dev.jna:jna:3.2.7",
+          "sha1": "4f25aa7292f70e721a9b96a6ed49365ba6e03eab"
+        }
+      ]
+    }
+  }
 }

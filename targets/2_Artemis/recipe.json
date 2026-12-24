@@ -26,5 +26,16 @@
     "fd_limit": 1024,
     "measure_cmdline_contains": "/backup"
   },
-  "upstream_source_page": "https://archive.apache.org/dist/activemq/activemq-artemis/2.16.0/apache-artemis-2.16.0-source-release.zip (sha512 cc569e7409ebb357881d49842a8e06bcf77aec21a3932064be1b2a0f19bc83ca55122d63ba4b0a8de5078e0296685e237df63918a87a83502f362661745aef5a, full match); tag https://github.com/apache/activemq-arte"
+  "upstream_source_page": "https://archive.apache.org/dist/activemq/activemq-artemis/2.16.0/apache-artemis-2.16.0-source-release.zip (sha512 cc569e7409ebb357881d49842a8e06bcf77aec21a3932064be1b2a0f19bc83ca55122d63ba4b0a8de5078e0296685e237df63918a87a83502f362661745aef5a, full match); tag https://github.com/apache/activemq-arte",
+  "arodnap": {
+    "jdk": "17",
+    "module_build": {
+      "fetch_jars": [
+        {
+          "maven": "org.jboss.logging:jboss-logging-annotations:2.2.0.Final",
+          "sha1": "b31586bf15ac7a1f778383ce01bfc2f952a583df"
+        }
+      ]
+    }
+  }
 }

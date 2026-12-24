@@ -26,5 +26,16 @@
     "fd_limit": 1024,
     "measure_cmdline_contains": null
   },
-  "upstream_source_page": "https://github.com/apache/hadoop/tree/ozone-0.4.1-alpha"
+  "upstream_source_page": "https://github.com/apache/hadoop/tree/ozone-0.4.1-alpha",
+  "arodnap": {
+    "jdk": "17",
+    "module_build": {
+      "fetch_jars": [
+        {
+          "maven": "com.google.code.findbugs:annotations:3.0.1",
+          "sha1": "fc019a2216218990d64dfe756e7aa20f0069dea2"
+        }
+      ]
+    }
+  }
 }

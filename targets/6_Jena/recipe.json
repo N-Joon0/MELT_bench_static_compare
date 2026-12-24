@@ -26,5 +26,9 @@
     "fd_limit": 1024,
     "measure_cmdline_contains": null
   },
-  "upstream_source_page": "https://archive.apache.org/dist/jena/source/jena-3.8.0-source-release.zip; tag https://github.com/apache/jena/tree/jena-3.8.0 [source archive jena-3.8.0-source-release.zip sha512 e6b0ee736a29959c4919da82db9d8838134a8352924184ddf8dcec3e8b5ac0aac1e472523e8c5ec8d4d60f6fbf25a15e0848dda6045f74c5e7843652b"
+  "upstream_source_page": "https://archive.apache.org/dist/jena/source/jena-3.8.0-source-release.zip; tag https://github.com/apache/jena/tree/jena-3.8.0 [source archive jena-3.8.0-source-release.zip sha512 e6b0ee736a29959c4919da82db9d8838134a8352924184ddf8dcec3e8b5ac0aac1e472523e8c5ec8d4d60f6fbf25a15e0848dda6045f74c5e7843652b",
+  "arodnap": {
+    "jdk": "17",
+    "module_build": {}
+  }
 }

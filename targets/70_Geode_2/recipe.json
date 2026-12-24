@@ -26,5 +26,9 @@
     "fd_limit": 1024,
     "measure_cmdline_contains": null
   },
-  "upstream_source_page": "https://github.com/apache/geode/tree/rel/v1.14.4 (source archive apache-geode-1.14.4-src.tgz holds the same files)"
+  "upstream_source_page": "https://github.com/apache/geode/tree/rel/v1.14.4 (source archive apache-geode-1.14.4-src.tgz holds the same files)",
+  "arodnap": {
+    "jdk": "17",
+    "module_build": {}
+  }
 }

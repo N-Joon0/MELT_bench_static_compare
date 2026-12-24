@@ -27,5 +27,9 @@
     "fd_limit": 1024,
     "measure_cmdline_contains": null
   },
-  "upstream_source_page": "the distribution itself (no separate source archive for 1.4.1; PGP signature verified in the MELT_bench survey, sha512 computed there); unfixed line at https://github.com/apache/lucene-solr/blob/b51f7c5fd6f8d3bd7acb68d2c4e6394f172edcc4/contrib/dataimporthandler/src/main/java/org/apache/solr/handler/dataimport/PlainTextEntityProcessor.java#L53. The DIH classes the server loads are in WEB-INF/lib of example/webapps/solr.war (solrconfig.xml of example-DIH loads only the -extras jar from dist/), hence nested_wars."
+  "upstream_source_page": "the distribution itself (no separate source archive for 1.4.1; PGP signature verified in the MELT_bench survey, sha512 computed there); unfixed line at https://github.com/apache/lucene-solr/blob/b51f7c5fd6f8d3bd7acb68d2c4e6394f172edcc4/contrib/dataimporthandler/src/main/java/org/apache/solr/handler/dataimport/PlainTextEntityProcessor.java#L53. The DIH classes the server loads are in WEB-INF/lib of example/webapps/solr.war (solrconfig.xml of example-DIH loads only the -extras jar from dist/), hence nested_wars.",
+  "arodnap": {
+    "jdk": "17",
+    "module_build": {}
+  }
 }

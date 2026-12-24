@@ -24,5 +24,9 @@
     "fd_limit": 1024,
     "measure_cmdline_contains": null
   },
-  "upstream_source_page": "https://github.com/apache/iotdb/tree/v1.0.0"
+  "upstream_source_page": "https://github.com/apache/iotdb/tree/v1.0.0",
+  "arodnap": {
+    "jdk": "17",
+    "module_build": {}
+  }
 }

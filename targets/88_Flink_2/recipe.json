@@ -26,5 +26,9 @@
     "fd_limit": 1024,
     "measure_cmdline_contains": null
   },
-  "upstream_source_page": "https://github.com/apache/flink/tree/release-1.13.5"
+  "upstream_source_page": "https://github.com/apache/flink/tree/release-1.13.5",
+  "arodnap": {
+    "jdk": "17",
+    "module_build": {}
+  }
 }

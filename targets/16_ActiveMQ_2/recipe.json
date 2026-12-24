@@ -26,5 +26,9 @@
     "fd_limit": 1024,
     "measure_cmdline_contains": null
   },
-  "upstream_source_page": "https://github.com/apache/activemq/blob/activemq-5.3.1/activemq-fileserver/src/main/java/org/apache/activemq/util/RestFilter.java (same code; the GitHub mirror has no 5.3.2 tag, the source release tarball above was read directly)"
+  "upstream_source_page": "https://github.com/apache/activemq/blob/activemq-5.3.1/activemq-fileserver/src/main/java/org/apache/activemq/util/RestFilter.java (same code; the GitHub mirror has no 5.3.2 tag, the source release tarball above was read directly)",
+  "arodnap": {
+    "jdk": "17",
+    "module_build": {}
+  }
 }

@@ -29,5 +29,9 @@
     "fd_limit": 1024,
     "measure_cmdline_contains": null
   },
-  "upstream_source_page": "https://github.com/apache/lucene-solr/tree/releases/lucene-solr/3.5.0"
+  "upstream_source_page": "https://github.com/apache/lucene-solr/tree/releases/lucene-solr/3.5.0",
+  "arodnap": {
+    "jdk": "17",
+    "module_build": {}
+  }
 }

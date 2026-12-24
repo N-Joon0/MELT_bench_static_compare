@@ -20,11 +20,32 @@
     "src/core/servicemix-core/src/main/java/org/apache/servicemix/jbi/security/login/PropertiesLoginModule.java"
   ],
   "leak_fd_kind": "file",
+  "evaluate_deps": "maven",
+  "evaluate_deps_dir": "src/core/servicemix-core",
   "run": {
     "sessions": 1,
     "max_triggers": 700,
     "fd_limit": 1024,
     "measure_cmdline_contains": null
   },
-  "upstream_source_page": "https://github.com/apache/servicemix3/tree/servicemix-3.4.0 (apache/servicemix3 git mirror tag servicemix-3.4.0; also the source archive above)"
+  "upstream_source_page": "https://github.com/apache/servicemix3/tree/servicemix-3.4.0 (apache/servicemix3 git mirror tag servicemix-3.4.0; also the source archive above)",
+  "arodnap": {
+    "jdk": "17",
+    "module_build": {
+      "fetch_jars": [
+        {
+          "maven": "org.apache.ant:ant:1.7.0",
+          "sha1": "9746af1a485e50cf18dcb232489032a847067066"
+        },
+        {
+          "maven": "junit:junit:4.7",
+          "sha1": "d9444742a5b897c6280724a49f57a8155517d21f"
+        },
+        {
+          "maven": "mx4j:mx4j:3.0.1",
+          "sha1": "991089e21fce990b84d9e06e9ed9cc00d518ae56"
+        }
+      ]
+    }
+  }
 }

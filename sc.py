@@ -13,6 +13,7 @@ Typical use (see README.md):
   sc.py baseline 6                                reference runs: original jars -> EMFILE at N triggers; rebuilt unpatched jars -> must reproduce it (control)
   sc.py evaluate 6 --patched-dir DIR              patched source -> compile -> swap -> same scenario -> PASS when EMFILE does not occur and the fd growth is gone
   sc.py jdk-emfile                                download, patch and build the EMFILE-note JDKs once (tools/jdk-emfile/jdk/<v>L)
+  sc.py arodnap-input 22 --jar G:A:V --check      Arodnap build input of a module-build target (recipe arodnap.module_build), with a build test
 Single steps: up, reset, build, boot, exhaust, stop, status, rm, src-path, list.
 Target = number (6), name (Jena) or directory name (6_Jena).
 """
@@ -196,7 +197,7 @@ def cmd_list(a):
         res = f"{ROOT}/results/{t}/reference.json"
         ref = json.load(open(res)) if os.path.exists(res) else None
         print(f"{t:<14} jdk {r['jdk']:<3} {r['resource_class']:<10} container {container_state(t) or '-':<8} "
-              f"{'reference: EMFILE at ' + str(ref['original']['emfile_at_completed']) + ' triggers (' + ref['control_verdict'] + ')' if ref else 'no reference yet'}")
+              f"{'reference [' + ref.get('criterion', 'fd') + ' rule]: EMFILE at ' + str(ref['original']['emfile_at_completed']) + ' triggers (' + ref['control_verdict'] + ')' if ref else 'no reference yet'}")
 
 
 def cmd_up(a):
@@ -509,6 +510,21 @@ def at(res):
     return res.get("emfile_first_done") if res and res.get("emfile_reached") else None
 
 
+REF_CRITERION = "real"   # EMFILE rule a reference.json was made under (written into it since 2026-12-24); evaluate refuses any other: fd-rule references (before 2026-12-22) are not comparable
+
+
+def backup_reference(t, ref_path):
+    """Keep the reference.json about to be replaced: results/<t>/reference_history/<mtime>_<criterion>.json (criterion "fd" for files from before the field existed)."""
+    if not os.path.exists(ref_path):
+        return None
+    old = json.load(open(ref_path))
+    hdir = f"{os.path.dirname(ref_path)}/reference_history"
+    os.makedirs(hdir, exist_ok=True)
+    dst = f"{hdir}/{datetime.datetime.fromtimestamp(os.path.getmtime(ref_path)):%Y%m%d_%H%M%S}_{old.get('criterion', 'fd')}.json"
+    shutil.copy2(ref_path, dst)
+    return dst
+
+
 def budget_for(n_orig, n_reb):
     """Fixed trigger budget of a target, stored in reference.json: 1.5 x the larger EMFILE point of the two reference runs, rounded UP to 100. evaluate sends this number for every tool."""
     # 0 completed triggers at EMFILE is a valid EMFILE point (it used to be dropped like None, which crashed max() on 64_BookKeeper, 2026-12-21); the budget is at least 100.
@@ -530,10 +546,13 @@ def cmd_baseline(a):
     n_orig, n_reb = at(r1), at(r2)
     ok = n_reb is not None      # control = the rebuilt build reproduces EMFILE as well. The trigger counts differ between identical runs (20 concurrent sessions, load of the host), so the count is not compared; the ratio is recorded in reference.json
     verdict = "PASS" if ok else "FAIL"
-    ref = {"target": t, "date": str(datetime.datetime.now()), "original": {"run": n1, "emfile_at_completed": n_orig, "fd_growth_per_trigger": r1.get("fd_growth_per_trigger"),
+    ref = {"target": t, "criterion": REF_CRITERION, "date": str(datetime.datetime.now()), "original": {"run": n1, "emfile_at_completed": n_orig, "fd_growth_per_trigger": r1.get("fd_growth_per_trigger"),
            "seconds": r1.get("seconds")}, "rebuilt": {"run": n2, "emfile_at_completed": n_reb, "fd_growth_per_trigger": (r2 or {}).get("fd_growth_per_trigger"),
            "compile_s": (b2 or {}).get("compile_s"), "build_status": (b2 or {}).get("status")}, "control_verdict": verdict, "budget_triggers": budget_for(n_orig, n_reb), "rebuilt_over_original": (round(n_reb / n_orig, 2) if n_reb and n_orig else None), "sessions": r1.get("sessions"), "max_triggers_used": r1.get("max_triggers")}
     os.makedirs(os.path.dirname(ref_path), exist_ok=True)
+    kept = backup_reference(t, ref_path)
+    if kept:
+        log(f"{t}: previous reference.json kept as {kept}")
     json.dump(ref, open(ref_path, "w"), indent=1)
     log(f"{t}: control {verdict}: original EMFILE at {n_orig}, rebuilt at {n_reb}")
     if 0 in (n_orig, n_reb):
@@ -547,6 +566,8 @@ def cmd_evaluate(a):
     if not os.path.exists(ref_path):
         raise SystemExit(f"{t}: no reference: run `sc.py baseline {t}` first")
     ref = json.load(open(ref_path))
+    if ref.get("criterion", "fd") != REF_CRITERION:
+        raise SystemExit(f"{t}: reference.json was made under the EMFILE rule '{ref.get('criterion', 'fd')}', not '{REF_CRITERION}': run `sc.py baseline {t}` again (the old one is kept in reference_history/)")
     if ref["control_verdict"] != "PASS" and not a.force:
         raise SystemExit(f"{t}: the rebuild control did not pass; results of patched runs would mean nothing (use --force to run anyway)")
     patch = getattr(a, "patch", None)
@@ -775,6 +796,229 @@ def cmd_arodnap_timings(a):
         log(f"{len(rows)} run(s) written to {a.csv}")
 
 
+MAVEN_CENTRAL = "https://repo1.maven.org/maven2"
+SRC_ROOT_MARKS = ("/src/main/java/", "/src/java/", "/java/src/", "/src/")   # source root of a module, searched in this order in a leak file path
+
+
+def maven_url(coord):
+    g, art, v = coord.split(":")
+    return f"{MAVEN_CENTRAL}/{g.replace('.', '/')}/{art}/{v}/{art}-{v}.jar"
+
+
+def sha1_of(p):
+    import hashlib
+    h = hashlib.sha1()
+    with open(p, "rb") as f:
+        for b in iter(lambda: f.read(1 << 20), b""):
+            h.update(b)
+    return h.hexdigest()
+
+
+def fetch_jar(spec):
+    """Path of the jar of one module_build.fetch_jars entry {"maven": "group:artifact:version" (Maven Central) or "url": URL, "sha1": HEX}.
+    Downloaded once into .cache/jars/<sha1>/ and checked against the sha1 of the recipe: jar files are never part of the repository."""
+    import urllib.request
+    url = spec.get("url") or maven_url(spec["maven"])
+    d = f"{ROOT}/.cache/jars/{spec['sha1']}"
+    p = f"{d}/{os.path.basename(url)}"
+    if os.path.isfile(p) and sha1_of(p) == spec["sha1"]:
+        return p
+    os.makedirs(d, exist_ok=True)
+    log(f"download {url}")
+    urllib.request.urlretrieve(url, p + ".part")
+    got = sha1_of(p + ".part")
+    if got != spec["sha1"]:
+        os.remove(p + ".part")
+        raise SystemExit(f"{url}: sha1 {got}, recipe says {spec['sha1']}")
+    os.replace(p + ".part", p)
+    return p
+
+
+def module_of(leak_file, t=None):
+    """Module directory (its source root) of a leak file, e.g. core/src/main/java/a/B.java -> core/src/main/java: the file's directory minus the path of
+    its `package` declaration (exact for any layout, e.g. Derby java/engine/); the SRC_ROOT_MARKS patterns only when the file cannot be read."""
+    if t:
+        try:
+            src = open(f"{src_root_host(t)}/{leak_file}", encoding="utf-8", errors="replace").read()
+            m = re.search(r"^\s*package\s+([\w.]+)\s*;", src, re.M)
+            d = os.path.dirname(leak_file)
+            pkg = m.group(1).replace(".", "/") if m else ""
+            if not pkg:
+                return d or "."
+            if d == pkg:
+                return "."
+            if d.endswith("/" + pkg):
+                return d[:-len(pkg) - 1]
+        except OSError:
+            pass
+    for m in SRC_ROOT_MARKS:
+        i = leak_file.find(m)
+        if i >= 0:
+            return leak_file[:i + len(m) - 1]
+        if leak_file.startswith(m[1:]):
+            return m[1:-1]
+    raise SystemExit(f"no source root ({', '.join(SRC_ROOT_MARKS)}) in {leak_file}: give module_build.modules")
+
+
+def nifi_front(t, owner, dj):
+    """lib_dist/<nar>/ dirs in NiFi class-loader order for module_build.nifi_owner: jars outside nars first, then the Nar-Dependency-Id chain of the owner nar
+    from the top ancestor down (nifi-jetty-bundle is the parent of a nar without a dependency), as sc_build.py nifi_order does for the evaluate build."""
+    meta = {}
+    for n in glob.glob(f"{ROOT}/pristine/{t}/**/*.nar", recursive=True):
+        mf = zipfile.ZipFile(n).read("META-INF/MANIFEST.MF").decode("utf-8", "replace")
+        d = {l.split(":", 1)[0].strip(): l.split(":", 1)[1].strip() for l in mf.splitlines() if ":" in l}
+        meta[d.get("Nar-Id")] = (os.path.basename(n), d.get("Nar-Dependency-Id"))
+    if owner not in meta:
+        raise SystemExit(f"{t}: nifi_owner {owner} is not a Nar-Id of pristine/{t} (have: {', '.join(sorted(k for k in meta if k))})")
+    chain, cur = [], owner
+    while cur and cur not in chain:
+        chain.append(cur)
+        dep = meta.get(cur, (None, None))[1]
+        cur = dep if dep else ("nifi-jetty-bundle" if cur != "nifi-jetty-bundle" else None)
+    return [f"{dj}/*.jar"] + [f"{dj}/{meta[c][0]}/*.jar" for c in reversed(chain) if c in meta]
+
+
+def module_build_sh(t, mb, dj):
+    """build.sh for recipe arodnap.module_build: javac of the WHOLE module(s) of the leak files (no narrower scope), classpath in a fixed order:
+    cp_front, lib_extra/ (fetch_jars), <dj>/*.jar, <dj>/<archive>/*.jar (jars of .nar / .war), cp_back last; a jar is listed once."""
+    mods = mb.get("modules") or sorted({module_of(lf, t) for lf in recipe(t)["leak_files"]})
+    front = list(mb.get("cp_front", [])) + (nifi_front(t, mb["nifi_owner"], dj) if mb.get("nifi_owner") else [])
+    back = list(mb.get("cp_back", []))
+    q = " ".join
+    # language level: --release N (default 11; checks the API of N), or with "source": N  -source N -target N against the JDK's own classes, which javac_args such as
+    # --add-exports java.base/sun.nio.ch=ALL-UNNAMED need (code that uses JDK internals; --release refuses those options)
+    level = f"-source {int(mb['source'])} -target {int(mb['source'])}" if mb.get("source") else f"--release {int(mb.get('release', 11))}"
+    return f"""#!/bin/bash
+# Generated by sc.py from targets/{t}/recipe.json arodnap.module_build (do not edit here): javac of the whole module {q(mods)}.
+set -e
+cd "$(dirname "$0")"
+rm -rf out_classes && mkdir -p out_classes
+find {q(shlex.quote(m) for m in mods)} -name '*.java' > srcs.list
+BACK=({q(back)})
+CP=""
+add() {{ for f in "$@"; do [ -f "$f" ] || continue; case ":$CP:" in *":$f:"*) continue;; esac; CP="${{CP:+$CP:}}$f"; done; }}
+addnb() {{ for f in "$@"; do for b in "${{BACK[@]}}"; do [ "$f" = "$b" ] && continue 2; done; add "$f"; done; }}
+add {q(front)}
+add lib_extra/*.jar
+addnb {dj}/*.jar
+addnb {dj}/*/*.jar
+add "${{BACK[@]}}"
+echo "build.sh: $(wc -l < srcs.list) sources, $(echo "$CP" | tr ':' '\\n' | grep -c .) classpath jars"
+javac {level} {q(shlex.quote(x) for x in mb.get('javac_args', []))} -nowarn -encoding UTF-8 -proc:none -Xmaxerrs 5000 -d out_classes -cp "$CP" @srcs.list
+"""
+
+
+def arodnap_prepare_copy(t, proj, cfg=None):
+    """Build inputs into the COPY of src/<t> (proj), from recipe.json arodnap (or cfg): extract, dist_jars_to, copy_files, module_build. Returns (cfg, default build command)."""
+    cfg = cfg if cfg is not None else (recipe(t).get("arodnap") or {})   # per-target settings found while making the project build (JDK, extra build arguments)
+    mb = cfg.get("module_build")
+    ex = cfg.get("extract")                                      # files the stripped source copy lacks (e.g. dependency jars of a source-only dist), taken from the cached dist archive into the COPY
+    if ex:
+        os.makedirs(f"{proj}/{ex['to']}", exist_ok=True)
+        run(["tar", "-xzf", f"{ROOT}/{ex['tar']}", "-C", f"{proj}/{ex['to']}", f"--strip-components={ex.get('strip', 0)}", "--wildcards", *([ex["members"]] if isinstance(ex["members"], str) else ex["members"])])
+    dj = cfg.get("dist_jars_to") or ("lib_dist" if mb is not None else None)
+    if dj:                                                       # every jar of the shipped distribution (pristine/<t>), also the jars inside .nar / .war archives, into this dir of the COPY: classpath of a build script that compiles one module with javac
+        n = arodnap_dist_jars(t, f"{proj}/{dj}")
+        log(f"{t}: {n} distribution jars in {dj}/ (jars of .nar / .war archives in a subdir per archive)")
+    for cf in cfg.get("copy_files", []):                         # host files copied into the COPY's lib dir (e.g. ant.jar)
+        os.makedirs(f"{proj}/{cf['to']}", exist_ok=True)
+        run(["cp", cf["from"], f"{proj}/{cf['to']}/"])
+    if mb is not None:                                           # module build (an empty {} is one too: no extra jars, default order): compile-only jars the distribution lacks (Maven Central, sha1-pinned) + generated build.sh
+        os.makedirs(f"{proj}/lib_extra", exist_ok=True)
+        for spec in mb.get("fetch_jars", []):
+            shutil.copy2(fetch_jar(spec), f"{proj}/lib_extra/")
+        with open(f"{proj}/build.sh", "w") as f:
+            f.write(module_build_sh(t, mb, dj))
+        os.chmod(f"{proj}/build.sh", 0o755)
+        log(f"{t}: module_build: build.sh written, {len(mb.get('fetch_jars', []))} jar(s) in lib_extra/")
+    return cfg, cfg.get("build_cmd") or ("./build.sh" if mb is not None else None)
+
+
+def cmd_arodnap_input(a):
+    """Make (and test) the Arodnap build input of a target whose project build cannot run: recipe.json arodnap.module_build = javac of the whole module(s)
+    of the leak files against the distribution jars, plus pinned Maven Central jars the distribution lacks. Prints the key; --write puts it into recipe.json;
+    --check builds it in the tool container exactly as `sc.py arodnap` would (missing packages are listed to choose --jar from)."""
+    import urllib.request
+    t = resolve(a.target)
+    r = recipe(t)
+    cur = r.get("arodnap") or {}
+    if cur and "module_build" not in cur and not a.force:
+        raise SystemExit(f"{t}: recipe.json arodnap is a project build ({', '.join(cur)}): --force to replace it by a module build")
+    mb = dict(cur.get("module_build") or {})
+    if a.module:
+        mb["modules"] = a.module
+    jars = list(mb.get("fetch_jars", []))
+    for c in a.jar or []:
+        sha = urllib.request.urlopen(maven_url(c) + ".sha1", timeout=30).read().decode().split()[0]
+        spec = {"maven": c, "sha1": sha}
+        fetch_jar(spec)                                          # downloaded and checked now, so a wrong coordinate fails here
+        jars = [j for j in jars if j.get("maven") != c] + [spec]
+    for u in a.jar_url or []:                                   # a jar outside Maven Central (e.g. Clojars): sha1 from the repository's <url>.sha1, checked on download
+        sha = urllib.request.urlopen(u + ".sha1", timeout=30).read().decode().split()[0]
+        spec = {"url": u, "sha1": sha}
+        fetch_jar(spec)
+        jars = [j for j in jars if j.get("url") != u] + [spec]
+    for c in a.drop_jar or []:
+        jars = [j for j in jars if j.get("maven") != c]
+    if jars:
+        mb["fetch_jars"] = jars
+    else:
+        mb.pop("fetch_jars", None)
+    for key, val in (("cp_front", a.front), ("cp_back", a.back)):
+        if val is not None:
+            mb[key] = val
+    if a.nifi_owner:
+        mb["nifi_owner"] = a.nifi_owner
+    if a.release:
+        mb["release"] = a.release
+        mb.pop("source", None)
+    if a.source:
+        mb["source"] = a.source
+        mb.pop("release", None)
+    if a.javac_arg is not None:
+        mb["javac_args"] = a.javac_arg
+    new = {"jdk": str(a.jdk or cur.get("jdk", "17"))}
+    new.update({k: v for k, v in cur.items() if k not in ("jdk", "module_build", "build_cmd", "dist_jars_to", "copy_files", "args")})
+    new["module_build"] = mb
+    mods = mb.get("modules") or sorted({module_of(lf, t) for lf in r["leak_files"]})
+    print(json.dumps({"arodnap": new}, indent=2))
+    print(f"modules compiled whole: {', '.join(mods)}")
+    if a.write:
+        r["arodnap"] = new
+        with open(f"{ROOT}/targets/{t}/recipe.json", "w") as f:
+            f.write(json.dumps(r, indent=2, ensure_ascii=False) + "\n")
+        log(f"{t}: recipe.json arodnap written")
+    if not a.check:
+        return
+    base = f"{ROOT}/arodnap_work/_check/{t}"
+    proj = f"{base}/project"
+    run(["rm", "-rf", base])
+    os.makedirs(proj, exist_ok=True)
+    run(["rsync", "-a", src_root_host(t) + "/", proj + "/"])
+    arodnap_prepare_copy(t, proj, new)
+    jdk = new["jdk"]
+    inner = ("cd /w && bash /scenario/arodnap_prepare.sh && " if os.path.exists(f"{ROOT}/targets/{t}/arodnap_prepare.sh") else "cd /w && ") + "./build.sh"
+    cmd = ["docker", "run", "--rm", "-e", f"JAVA_HOME=/usr/lib/jvm/java-{jdk}-openjdk-amd64", "-e", f"PATH=/usr/lib/jvm/java-{jdk}-openjdk-amd64/bin:/usr/local/sbin:/usr/local/bin:/usr/sbin:/usr/bin:/sbin:/bin",
+           "-v", f"{host_path(proj)}:/w", "-v", f"{host_path(ROOT + '/targets/' + t)}:/scenario:ro", TOOL_IMAGE, "bash", "-c", inner]
+    log(f"{t}: build test of the module build (JDK {jdk}); log {base}/build.log")
+    with open(f"{base}/build.log", "w") as lf:
+        rc = subprocess.run(cmd, stdout=lf, stderr=subprocess.STDOUT).returncode
+    out = open(f"{base}/build.log", errors="replace").read()
+    nsrc = sum(1 for _ in open(f"{proj}/srcs.list")) if os.path.exists(f"{proj}/srcs.list") else 0
+    if rc == 0:
+        print(f"{t}: BUILD_OK, {nsrc} sources of {', '.join(mods)} compiled")
+        return
+    missing = {}
+    for m in re.finditer(r"package (\S+) does not exist|class file for (\S+) not found", out):
+        k = (m.group(1) or m.group(2)).rstrip(";")
+        missing[k] = missing.get(k, 0) + 1
+    nerr = re.search(r"^(\d+) errors?$", out, re.M)
+    print(f"{t}: BUILD_FAILED (exit {rc}, {nerr.group(1) if nerr else '?'} errors, {nsrc} sources); see {base}/build.log")
+    for k, c in sorted(missing.items(), key=lambda x: -x[1])[:25]:
+        print(f"   missing {k}  ({c}x)")
+    sys.exit(1)
+
+
 def cmd_arodnap(a):
     """Phase 1 of a tool run (host side, NOT in the target container): copy of src/<t> -> `arodnap repair` in the tool container -> results/<t>/arodnap_<run>/ (patch, report, timing).
     Phase 2 is `evaluate --patch <that patch>`; with --evaluate both run in one go."""
@@ -813,20 +1057,10 @@ def cmd_arodnap(a):
     os.makedirs(proj, exist_ok=True)
     log(f"{t}: copy {root} to {proj}")
     run(["rsync", "-a", root + "/", proj + "/"])
-    cfg = recipe(t).get("arodnap") or {}                         # per-target settings found while making the project build (JDK, extra build arguments)
-    ex = cfg.get("extract")                                      # files the stripped source copy lacks (e.g. dependency jars of a source-only dist), taken from the cached dist archive into the COPY
-    if ex:
-        os.makedirs(f"{proj}/{ex['to']}", exist_ok=True)
-        run(["tar", "-xzf", f"{ROOT}/{ex['tar']}", "-C", f"{proj}/{ex['to']}", f"--strip-components={ex.get('strip', 0)}", "--wildcards", *([ex["members"]] if isinstance(ex["members"], str) else ex["members"])])
-    if cfg.get("dist_jars_to"):                                  # every jar of the shipped distribution (pristine/<t>), also the jars inside .nar / .war archives, into this dir of the COPY: classpath of a build script that compiles one module with javac
-        n = arodnap_dist_jars(t, f"{proj}/{cfg['dist_jars_to']}")
-        log(f"{t}: {n} distribution jars in {cfg['dist_jars_to']}/ (jars of .nar / .war archives in a subdir per archive)")
-    for cf in cfg.get("copy_files", []):                         # host files copied into the COPY's lib dir (e.g. ant.jar)
-        os.makedirs(f"{proj}/{cf['to']}", exist_ok=True)
-        run(["cp", cf["from"], f"{proj}/{cf['to']}/"])
+    cfg, default_build = arodnap_prepare_copy(t, proj)
     jdk = a.jdk or str(cfg.get("jdk", "17"))
     extra = a.arodnap_args if a.arodnap_args is not None else cfg.get("args", "")
-    build_cmd = a.build_cmd or cfg.get("build_cmd")
+    build_cmd = a.build_cmd or default_build
     inner = f"/opt/arodnap/bin/arodnap repair /w --out-dir /out {extra}"
     if build_cmd:
         inner += " -- " + build_cmd
@@ -1120,6 +1354,23 @@ def main():
     p.add_argument("--ext", action="store_true", help="use the MELT version extension of Arodnap 0.1.0 (third_party/arodnap_ext, built by build.sh): -source/-target instead of --release; recipe arodnap.javac_options as extra javac options. Result is labelled 'arodnap 0.1.0 + MELT ext'")
     p.add_argument("--tag")
     p.set_defaults(f=cmd_arodnap)
+    p = sp.add_parser("arodnap-input", help="make / test the Arodnap build input of a target without a runnable project build: recipe arodnap.module_build (javac of the whole module, pinned Maven Central jars)")
+    p.add_argument("target")
+    p.add_argument("--jar", action="append", metavar="G:A:V", help="compile-only jar from Maven Central (sha1 taken from Central, checked on download); repeatable")
+    p.add_argument("--jar-url", action="append", metavar="URL", help="compile-only jar from another Maven repository (its URL.sha1 is used); repeatable")
+    p.add_argument("--drop-jar", action="append", metavar="G:A:V", help="remove a jar from fetch_jars")
+    p.add_argument("--module", action="append", help="module source root to compile whole (default: the one of each leak file); repeatable")
+    p.add_argument("--front", nargs="*", help="classpath entries (globs relative to the copy) put first, e.g. lib_dist/guava-11.0.2.jar")
+    p.add_argument("--back", nargs="*", help="classpath entries put last (e.g. shaded fat jars that carry old copies of other jars)")
+    p.add_argument("--nifi-owner", help="Nar-Id whose class-loader chain goes first (NiFi targets)")
+    p.add_argument("--jdk", choices=["17", "21"], help="JDK of the tool container, runs Arodnap and the build (default: recipe arodnap.jdk, else 17)")
+    p.add_argument("--release", type=int, help="javac --release (default 11)")
+    p.add_argument("--source", type=int, help="javac -source/-target N instead of --release (needed with --javac-arg --add-exports for code using JDK internals)")
+    p.add_argument("--javac-arg", action="append", help="extra javac argument, e.g. --add-exports=java.base/sun.nio.ch=ALL-UNNAMED; repeatable (replaces the list)")
+    p.add_argument("--write", action="store_true", help="write the key into targets/<t>/recipe.json")
+    p.add_argument("--check", action="store_true", help="build test in the tool container (arodnap_work/_check/<t>/)")
+    p.add_argument("--force", action="store_true", help="replace an existing project-build arodnap key")
+    p.set_defaults(f=cmd_arodnap_input)
     p = sp.add_parser("arodnap-timings", help="time per section (analysis runs, stages) of every `arodnap` run in results/, from Arodnap's out/manifest.json")
     p.add_argument("target", nargs="?", help="only this target (default: all)")
     p.add_argument("--csv", help="also write one row per section to this CSV file")

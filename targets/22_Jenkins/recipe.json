@@ -24,5 +24,24 @@
     "fd_limit": 1024,
     "measure_cmdline_contains": null
   },
-  "upstream_source_page": "https://github.com/jenkinsci/jenkins/tree/jenkins-2.263.2"
+  "upstream_source_page": "https://github.com/jenkinsci/jenkins/tree/jenkins-2.263.2",
+  "arodnap": {
+    "jdk": "17",
+    "module_build": {
+      "fetch_jars": [
+        {
+          "maven": "net.jcip:jcip-annotations:1.0",
+          "sha1": "afba4942caaeaf46aab0b976afd57cc7c181467e"
+        },
+        {
+          "maven": "org.kohsuke.metainf-services:metainf-services:1.8",
+          "sha1": "fee0c538835583a6d8bb89ef7c0325687e7640c3"
+        },
+        {
+          "maven": "com.google.code.findbugs:annotations:3.0.1",
+          "sha1": "fc019a2216218990d64dfe756e7aa20f0069dea2"
+        }
+      ]
+    }
+  }
 }
