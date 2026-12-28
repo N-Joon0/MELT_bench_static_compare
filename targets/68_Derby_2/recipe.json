@@ -26,6 +26,7 @@
     "sessions": 20,
     "max_triggers": 3000,
     "fd_limit": 1024,
+    "warmup_leak": 1,
     "measure_cmdline_contains": null
   },
   "upstream_source_page": "https://archive.apache.org/dist/db/derby/db-derby-10.4.2.0/db-derby-10.4.2.0-src.tar.gz (the apache/derby GitHub mirror has no release tags; LOBStreamControl.java at commit ed0be21aa93c011a70ce5a317a2586dfaee279c9, the last change before the fix ff45fc9788, is byte-identical to the tarball file; only md5 is published for the tarballs, the dist sha512 was computed)",

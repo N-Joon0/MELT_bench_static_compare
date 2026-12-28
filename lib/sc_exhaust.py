@@ -17,6 +17,11 @@ Signals of EMFILE (all recorded, any one ends the run unless --no-stop-on-emfile
   note     the EMFILE-note file of a patched JDK (EMFILE_NOTE_FILE=/logs/notes/<run>/emfile_note.<pid>, optional) reports an event
   died     the server process disappeared during the run (recorded, not counted as EMFILE by itself)
            It ends the run, unless recipe run.ignore_server_died is true (targets whose trigger restarts the server: the process is missing for a few seconds at every trigger).
+Leak warmup (recipe run.warmup_leak, default 0; --warmup-leak / --warmup-sleep override): before the measurement starts (t_start, first fd sample,
+trigger count, per-trigger fds) send that many leak triggers one at a time, then sleep --warmup-sleep seconds (3). They are not counted in
+triggers_completed, the fd growth or the onset; result.json "warmup" records them. A failed warmup trigger ends the run with error warmup_failed (exit 5).
+Only 68_Derby_2 sets it (2026-12-28, the same condition as MELT_bench tuned_leak --warmup 1 and RQ2: a GC-reclaimable leak whose onset depends on
+how far G1 grows the heap after start-up).
 Output in /logs/exhaust/<run>/: result.json (summary), fd_series.csv (time, triggers completed, fds of each measured process), failures.log (first failed triggers).
 Measured processes: command lines containing a scenario.json "process_match" string and (when recipe run.measure_cmdline_contains is set) that substring; command lines
 containing run.exclude_cmdline_contains (client instances of the pristine distribution) or this script or SidecarRunner are never measured.
@@ -453,6 +458,8 @@ def main():
     ap.add_argument("--max-seconds", type=float, default=0)
     ap.add_argument("--sample-interval", type=float, default=0.25)
     ap.add_argument("--settle", type=float, default=5.0, help="seconds to keep sampling after the last trigger")
+    ap.add_argument("--warmup-leak", type=int, help="leak triggers sent before the measurement (default: recipe run.warmup_leak, else 0)")
+    ap.add_argument("--warmup-sleep", type=float, default=3.0, help="seconds between the warmup and the measurement")
     a = ap.parse_args()
     rec = json.load(open("/scenario/recipe.json"))
     sc = json.load(open("/scenario/scenario.json"))
@@ -481,6 +488,36 @@ def main():
             print(msg, file=sys.stderr)
             json.dump({"run": a.run, "error": "stock_jdk", "message": msg, "jvm_check": jvm_check}, open(f"{run_dir}/result.json", "w"), indent=1)
             sys.exit(4)
+    n_warm = a.warmup_leak if a.warmup_leak is not None else int(run.get("warmup_leak") or 0)
+    warmup = None
+    if n_warm > 0:          # leak warmup, before anything of the measurement (MELT_bench tuned_leak --warmup: one at a time, then sleep 3 s)
+        warmup = {"triggers": n_warm, "sleep_s": a.warmup_sleep, "results": []}
+        try:
+            wad = ADAPTERS[trig["adapter"]](trig, sc, {"session": 0, "name": rec["name"], "port": sc["port"]})
+        except Exception as e:
+            wad, warmup["results"] = None, [{"res": f"setup: {str(e)[:150]}"}]
+        for i in range(1, n_warm + 1) if wad else ():
+            t0 = time.time()
+            try:
+                res = wad.send(f"w{i}")
+            except Exception as e:
+                res = f"exc {type(e).__name__}: {str(e)[:150]}"
+            warmup["results"].append({"res": res, "start": round(t0, 3), "seconds": round(time.time() - t0, 3)})
+            print(f"warmup trigger {i}/{n_warm}: {res}", flush=True)
+            if res != "ok":
+                break
+        if wad:
+            try:
+                wad.close()
+            except Exception:
+                pass
+        if len(warmup["results"]) < n_warm or any(r["res"] != "ok" for r in warmup["results"]):
+            msg = f"leak warmup failed: {warmup['results']}"
+            print(msg, file=sys.stderr)
+            json.dump({"run": a.run, "error": "warmup_failed", "message": msg, "warmup": warmup}, open(f"{run_dir}/result.json", "w"), indent=1)
+            sys.exit(5)
+        time.sleep(a.warmup_sleep)
+        warmup["measure_start"] = round(time.time(), 3)
     starts, dones = [], []    # time_ns of every trigger start / completion: onset count against the first EMFILE time, as MELT_bench tuned_leak
     watcher = LogWatcher(run_dir)
     state = {"sent": 0, "done": 0, "ok": 0, "fail": 0, "kinds": {}, "stop": False, "signal": None, "signal_at": None, "pids": list(pids0), "first_hit": None}
@@ -621,6 +658,8 @@ def main():
         "fd_growth_per_trigger": round(slope, 3) if slope is not None else None,
         "seconds": round(time.time() - t_start, 1), "measured_pids": pids0, "cmdline_of_first_pid": cmdlines().get(pids0[0], "")[:200],
     }
+    if warmup:
+        result["warmup"] = warmup
     json.dump(result, open(f"{run_dir}/result.json", "w"), indent=1)
     with open(f"{run_dir}/fd_series.csv", "w", newline="") as f:
         w = csv.writer(f)
