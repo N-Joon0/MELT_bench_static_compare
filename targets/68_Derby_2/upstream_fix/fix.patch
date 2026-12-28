@@ -1,0 +1,16 @@
+diff --git a/db-derby-10.4.2.0-src/java/engine/org/apache/derby/impl/jdbc/LOBStreamControl.java b/db-derby-10.4.2.0-src/java/engine/org/apache/derby/impl/jdbc/LOBStreamControl.java
+index 94675d9a13..9c1949c8f9 100644
+--- a/db-derby-10.4.2.0-src/java/engine/org/apache/derby/impl/jdbc/LOBStreamControl.java
++++ b/db-derby-10.4.2.0-src/java/engine/org/apache/derby/impl/jdbc/LOBStreamControl.java
+@@ -502,9 +502,9 @@ synchronized long replaceBytes (byte [] buf, long stPos, long endPos)
+                         break;
+                     tmpFile.write (tmpByte, 0, rdLen);
+                 }while (true);
+-                oldFile.close();
+-                deleteFile(oldStoreFile);
+             }            
++            oldFile.close();
++            deleteFile(oldStoreFile);
+         }
+         updateCount++;
+         return stPos + buf.length;

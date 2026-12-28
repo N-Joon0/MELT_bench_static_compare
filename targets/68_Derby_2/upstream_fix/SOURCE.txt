@@ -1,0 +1,3 @@
+Upstream fix of DERBY-3883: apache/derby commit ff45fc97888eeef6fd3b4f48d4856937d0cd764f "DERBY-3883: LOBStreamControl.replaceBytes() leaves temporary files open" (svn trunk r700463, 2008-09-30; https://github.com/apache/derby/commit/ff45fc9788.patch, downloaded 2026-12-28).
+
+fix.patch is the exact upstream diff (one file, one hunk): only the mail header was removed and the paths got the source root prefix db-derby-10.4.2.0-src/ (the SC source root of this target holds the unpacked tarball directory). It moves oldFile.close() and deleteFile(oldStoreFile) out of the if block, so the old temporary LOBFile is closed on every replaceBytes path. Applies to the 10.4.2.0 source without fuzz, at offset -25 lines (trunk had 25 more lines above the hunk).
