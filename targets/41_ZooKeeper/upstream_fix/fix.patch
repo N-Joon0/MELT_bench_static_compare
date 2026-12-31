@@ -1,0 +1,67 @@
+--- a/zookeeper-server/src/main/java/org/apache/zookeeper/server/quorum/QuorumCnxManager.java	2026-12-27 06:47:20.892564574 +0000
++++ b/zookeeper-server/src/main/java/org/apache/zookeeper/server/quorum/QuorumCnxManager.java	2026-12-27 06:47:29.035579001 +0000
+@@ -550,10 +550,11 @@
+                 LOG.warn("Invalid server id: " + sid);
+                 return;
+             }
++            Socket sock = null;
+             try {
+ 
+                 LOG.debug("Opening channel to server " + sid);
+-                Socket sock = new Socket();
++                sock = new Socket();
+                 setSockOpts(sock);
+                 sock.connect(view.get(sid).electionAddr, cnxTO);
+                 LOG.debug("Connected to server " + sid);
+@@ -574,6 +575,7 @@
+                 // detail.
+                 LOG.warn("Cannot open channel to " + sid
+                         + " at election address " + electionAddr, e);
++                closeSocket(sock);
+                 // Resolve hostname for this server in case the
+                 // underlying ip address has changed.
+                 if (view.containsKey(sid)) {
+@@ -584,6 +586,7 @@
+                 LOG.warn("Cannot open channel to " + sid
+                         + " at election address " + electionAddr,
+                         e);
++                closeSocket(sock);
+                 // We can't really tell if the server is actually down or it failed
+                 // to connect to the server because the underlying IP address
+                 // changed. Resolve the hostname again just in case.
+@@ -673,6 +676,10 @@
+      *            Reference to socket
+      */
+     private void closeSocket(Socket sock) {
++        if (sock == null) {
++            return;
++        }
++
+         try {
+             sock.close();
+         } catch (IOException ie) {
+@@ -721,6 +728,7 @@
+         public void run() {
+             int numRetries = 0;
+             InetSocketAddress addr;
++            Socket client = null;
+             while((!shutdown) && (numRetries < 3)){
+                 try {
+                     ss = new ServerSocket();
+@@ -738,7 +746,7 @@
+                             .electionAddr.toString());
+                     ss.bind(addr);
+                     while (!shutdown) {
+-                        Socket client = ss.accept();
++                        client = ss.accept();
+                         setSockOpts(client);
+                         LOG.info("Received connection request "
+                                 + client.getRemoteSocketAddress());
+@@ -768,6 +776,7 @@
+                         LOG.error("Interrupted while sleeping. " +
+                                   "Ignoring exception", ie);
+                     }
++                    closeSocket(client);
+                 }
+             }
+             LOG.info("Leaving listener");

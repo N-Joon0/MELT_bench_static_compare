@@ -1,0 +1,11 @@
+{
+  "name": "41_ZooKeeper",
+  "issue_id": "ZOOKEEPER-2442 (ZooKeeper 3.4.14 QuorumCnxManager.connectOne(long): the Socket is not closed when connect throws, e.g. UnknownHostException for an unresolvable election address on JDK 17; leader election retries with back-off up to 60 s; fixed 3.5.3 / 3.6.0, never in 3.4)",
+  "port": 2181,
+  "health": {"kind": "tcp", "port": 2181},
+  "boot_script": "boot.sh",
+  "process_match": ["org.apache.zookeeper.server.quorum.QuorumPeerMain"],
+  "triggers_file": "triggers.json",
+  "boot_timeout": 120,
+  "check_wait": 60
+}

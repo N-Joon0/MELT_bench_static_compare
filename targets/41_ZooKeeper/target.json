@@ -1,0 +1,10 @@
+{
+  "num": 41,
+  "name": "41_ZooKeeper",
+  "lead_id": "R08-05",
+  "project": "Apache ZooKeeper server (leader election)",
+  "batch": 2,
+  "jdk": "17",
+  "resource_class_final": "socket",
+  "gc_reclaim": "가능"
+}

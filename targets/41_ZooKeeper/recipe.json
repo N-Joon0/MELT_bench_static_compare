@@ -1,0 +1,30 @@
+{
+  "num": 41,
+  "name": "41_ZooKeeper",
+  "issue": "ZOOKEEPER-2442",
+  "jdk": "17",
+  "resource_class": "socket",
+  "melt_bench_commit": "fd2aec6 (MELT_socket clone of MELT_bench, branch socket-exp; scenario files unchanged since c8e0461)",
+  "dist": {
+    "url": "https://archive.apache.org/dist/zookeeper/zookeeper-3.4.14/zookeeper-3.4.14.tar.gz",
+    "dir": "zookeeper-3.4.14",
+    "alg": "sha256",
+    "sha": "b14f7a0fece8bd34c7fffa46039e563ac5367607c612517aa7bd37306afbd1cd"
+  },
+  "source": {
+    "url": "https://archive.apache.org/dist/zookeeper/zookeeper-3.4.14/zookeeper-3.4.14.tar.gz",
+    "checksum_alg": "sha256",
+    "checksum_url_suffix": ".sha256"
+  },
+  "leak_files": [
+    "zookeeper-server/src/main/java/org/apache/zookeeper/server/quorum/QuorumCnxManager.java"
+  ],
+  "leak_fd_kind": "socket",
+  "run": {
+    "sessions": 1,
+    "max_triggers": 60,
+    "fd_limit": 1024,
+    "measure_cmdline_contains": null
+  },
+  "upstream_source_page": "https://github.com/apache/zookeeper/tree/release-3.4.14 (3.4.14 publishes no separate source archive: the release tarball holds the sources, zookeeper-server/src/main/java)"
+}

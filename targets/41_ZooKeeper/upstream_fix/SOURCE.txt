@@ -1,0 +1,19 @@
+41_ZooKeeper upstream-fix oracle (socket exhaustion track, MELT_bench/docs/S15_socket_exhaustion.md)
+
+Fix: ZOOKEEPER-2442 "Socket leak in QuorumCnxManager connectOne" (Michael Han). Commits: 0c4b4483338d9c71f313f66d3d5bd7912a8ea30a (trunk, 2016-06-08, via rgs,
+git-svn trunk@1747408) and 6bd38e3d89ecc03285459be3e511d32f487ced0c (branch-3.5, 2016-10-26, via rakeshr); both from the local partial clone
+MELT_bench_JLeaks/pilot/repos/apache__zookeeper (`git show`, lazy fetch). targets.json names "3c37184" for trunk: that id does not resolve in the clone; the
+trunk commit there is 0c4b4483. First releases with the fix: 3.5.3 (git tag --contains 6bd38e3d | sort -V: release-3.5.3) and 3.6.0 (0c4b4483). The 3.4 line never
+got it: 3.4.14 (the scenario's release) is the last 3.4 release and has the bug.
+Change: connectOne declares `Socket sock = null` before the try and calls closeSocket(sock) in the UnresolvedAddressException and IOException handlers;
+closeSocket(Socket) returns on null; Listener.run keeps the accepted `client` outside the loop and calls closeSocket(client) in its IOException handler
+(plus LOG.isDebugEnabled cosmetics, not backported). upstream_0c4b4483_trunk.patch / upstream_6bd38e3d_branch-3.5.patch = `git show` of the two commits
+(sha256 0ed269a7...6dce / e7126442...9b91; both touch only CHANGES.txt and QuorumCnxManager.java).
+fix.patch = the same semantic change backported by hand to the 3.4.14 file (zookeeper-server/src/main/java/org/apache/zookeeper/server/quorum/QuorumCnxManager.java
+of zookeeper-3.4.14.tar.gz, identical (md5 2ac5a454...3031) to the QuorumCnxManager.java the release also ships inside zookeeper-3.4.14.jar): 3.4.14 has
+connectOne(long sid) (3.5 split it into connectOne(long, InetSocketAddress)), so the hunks are placed by hand; same content change: 7 hunks (sock outside the
+try, closeSocket(sock) in both handlers, null guard in closeSocket, Listener client outside the loop + closeSocket(client)).
+
+SC (MELT_bench_static_compare): fix.patch is copied unchanged from the MELT_bench socket scenario (MELT_socket clone fd2aec6, scenarios/41_ZooKeeper/upstream_fix). `sc.py oracle 41_ZooKeeper`
+applies it to the pristine source of the bug version (src/41_ZooKeeper), compiles the changed files with sc_build.py (javac --release of the shipped classes) and swaps the classes
+into the run tree (/work), then sends the leak trigger budget_triggers times (results/41_ZooKeeper/reference.json). The class copies and swap instructions of MELT_bench are not used here.
