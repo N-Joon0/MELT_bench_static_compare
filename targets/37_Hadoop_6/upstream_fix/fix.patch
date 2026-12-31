@@ -1,0 +1,35 @@
+commit 9a66477e4d88748bda911449d3b882438afc1ff5
+Author: Szilard Nemeth <snemeth@apache.org>
+Date:   Thu Apr 9 12:22:12 2020 +0200
+
+    YARN-10207. CLOSE_WAIT socket connection leaks during rendering of (corrupted) aggregated logs on the JobHistoryServer Web UI. Contributed by Siddharth Ahuja
+
+diff --git a/hadoop-yarn-project/hadoop-yarn/hadoop-yarn-common/src/main/java/org/apache/hadoop/yarn/logaggregation/AggregatedLogFormat.java b/hadoop-yarn-project/hadoop-yarn/hadoop-yarn-common/src/main/java/org/apache/hadoop/yarn/logaggregation/AggregatedLogFormat.java
+index ca43fe6ad96..4d0beaa3b92 100644
+--- a/hadoop-yarn-project/hadoop-yarn/hadoop-yarn-common/src/main/java/org/apache/hadoop/yarn/logaggregation/AggregatedLogFormat.java
++++ b/hadoop-yarn-project/hadoop-yarn/hadoop-yarn-common/src/main/java/org/apache/hadoop/yarn/logaggregation/AggregatedLogFormat.java
+@@ -579,13 +579,17 @@ public static class LogReader {
+ 
+     public LogReader(Configuration conf, Path remoteAppLogFile)
+         throws IOException {
+-      FileContext fileContext =
+-          FileContext.getFileContext(remoteAppLogFile.toUri(), conf);
+-      this.fsDataIStream = fileContext.open(remoteAppLogFile);
+-      reader =
+-          new TFile.Reader(this.fsDataIStream, fileContext.getFileStatus(
+-              remoteAppLogFile).getLen(), conf);
+-      this.scanner = reader.createScanner();
++      try {
++        FileContext fileContext =
++            FileContext.getFileContext(remoteAppLogFile.toUri(), conf);
++        this.fsDataIStream = fileContext.open(remoteAppLogFile);
++        reader = new TFile.Reader(this.fsDataIStream,
++            fileContext.getFileStatus(remoteAppLogFile).getLen(), conf);
++        this.scanner = reader.createScanner();
++      } catch (IOException ioe) {
++        close();
++        throw new IOException("Error in creating LogReader", ioe);
++      }
+     }
+ 
+     private boolean atBeginning = true;
