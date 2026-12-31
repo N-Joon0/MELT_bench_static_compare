@@ -1,0 +1,10 @@
+{
+  "num": 1,
+  "name": "1_HBase",
+  "lead_id": "R01-01",
+  "project": "Apache HBase",
+  "batch": 1,
+  "jdk": "11",
+  "resource_class_final": "socket",
+  "gc_reclaim": "불가"
+}

@@ -1,0 +1,17 @@
+{
+  "_comment": "1_HBase (HBASE-25287, HBase 2.4.0): one trigger = create a new table (one column family), put one row, flush it: the flush opens one new HFile reader in the RegionServer, whose DFSInputStream (a connection to the DataNode) is never unbuffered / closed. The survey used the hbase shell for the three statements; the Admin/Table client sends the same operations. The HBase client lives in a sidecar JVM per session.",
+  "triggers": [
+    {
+      "id": "leak_table_flush",
+      "group": "leak",
+      "adapter": "sidecar_java",
+      "timeout_s": 90,
+      "events_per_trigger": 1,
+      "spec": {
+        "driver": "HBaseTableDriver",
+        "cp": ["base/hbase-2.4.0/lib/*.jar", "base/hbase-2.4.0/lib/client-facing-thirdparty/*.jar"],
+        "args": []
+      }
+    }
+  ]
+}

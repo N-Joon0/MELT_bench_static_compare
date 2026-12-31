@@ -1,0 +1,34 @@
+315d314
+<   @SuppressWarnings({ "rawtypes" })
+316a316
+>     // HBASE-28338 (backport to 2.4.0): unbuffer the stream in use now, not the stream seen at the first call
+319,345c319
+<       InputStream wrappedStream = stream.getWrappedStream();
+<       // CanUnbuffer interface was added as part of HDFS-7694 and the fix is available in Hadoop
+<       // 2.6.4+ and 2.7.1+ versions only so check whether the stream object implements the
+<       // CanUnbuffer interface or not and based on that call the unbuffer api.
+<       final Class<? extends InputStream> streamClass = wrappedStream.getClass();
+<       if (this.instanceOfCanUnbuffer == null) {
+<         // To ensure we compute whether the stream is instance of CanUnbuffer only once.
+<         this.instanceOfCanUnbuffer = false;
+<         if (wrappedStream instanceof CanUnbuffer) {
+<           this.unbuffer = (CanUnbuffer) wrappedStream;
+<           this.instanceOfCanUnbuffer = true;
+<         }
+<       }
+<       if (this.instanceOfCanUnbuffer) {
+<         try {
+<           this.unbuffer.unbuffer();
+<         } catch (UnsupportedOperationException e){
+<           if (isLogTraceEnabled) {
+<             LOG.trace("Failed to invoke 'unbuffer' method in class " + streamClass
+<                 + " . So there may be the stream does not support unbuffering.", e);
+<           }
+<         }
+<       } else {
+<         if (isLogTraceEnabled) {
+<           LOG.trace("Failed to find 'unbuffer' method in class " + streamClass);
+<         }
+<       }
+---
+>       stream.unbuffer();

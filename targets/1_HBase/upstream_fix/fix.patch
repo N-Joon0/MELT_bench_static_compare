@@ -1,0 +1,114 @@
+diff -ruN a/hbase-server/src/main/java/org/apache/hadoop/hbase/io/FSDataInputStreamWrapper.java b/hbase-server/src/main/java/org/apache/hadoop/hbase/io/FSDataInputStreamWrapper.java
+--- a/hbase-server/src/main/java/org/apache/hadoop/hbase/io/FSDataInputStreamWrapper.java
++++ b/hbase-server/src/main/java/org/apache/hadoop/hbase/io/FSDataInputStreamWrapper.java
+@@ -312,37 +312,11 @@
+    * stream, the current socket will be closed and a new socket will be opened to serve the
+    * requests.
+    */
+-  @SuppressWarnings({ "rawtypes" })
+   public void unbuffer() {
++    // HBASE-28338 (backport to 2.4.0): unbuffer the stream in use now, not the stream seen at the first call
+     FSDataInputStream stream = this.getStream(this.shouldUseHBaseChecksum());
+     if (stream != null) {
+-      InputStream wrappedStream = stream.getWrappedStream();
+-      // CanUnbuffer interface was added as part of HDFS-7694 and the fix is available in Hadoop
+-      // 2.6.4+ and 2.7.1+ versions only so check whether the stream object implements the
+-      // CanUnbuffer interface or not and based on that call the unbuffer api.
+-      final Class<? extends InputStream> streamClass = wrappedStream.getClass();
+-      if (this.instanceOfCanUnbuffer == null) {
+-        // To ensure we compute whether the stream is instance of CanUnbuffer only once.
+-        this.instanceOfCanUnbuffer = false;
+-        if (wrappedStream instanceof CanUnbuffer) {
+-          this.unbuffer = (CanUnbuffer) wrappedStream;
+-          this.instanceOfCanUnbuffer = true;
+-        }
+-      }
+-      if (this.instanceOfCanUnbuffer) {
+-        try {
+-          this.unbuffer.unbuffer();
+-        } catch (UnsupportedOperationException e){
+-          if (isLogTraceEnabled) {
+-            LOG.trace("Failed to invoke 'unbuffer' method in class " + streamClass
+-                + " . So there may be the stream does not support unbuffering.", e);
+-          }
+-        }
+-      } else {
+-        if (isLogTraceEnabled) {
+-          LOG.trace("Failed to find 'unbuffer' method in class " + streamClass);
+-        }
+-      }
++      stream.unbuffer();
+     }
+   }
+ }
+diff -ruN a/hbase-server/src/main/java/org/apache/hadoop/hbase/io/hfile/HFileInfo.java b/hbase-server/src/main/java/org/apache/hadoop/hbase/io/hfile/HFileInfo.java
+--- a/hbase-server/src/main/java/org/apache/hadoop/hbase/io/hfile/HFileInfo.java
++++ b/hbase-server/src/main/java/org/apache/hadoop/hbase/io/hfile/HFileInfo.java
+@@ -340,8 +340,8 @@
+       Path path = context.getFilePath();
+       checkFileVersion(path);
+       this.hfileContext = createHFileContext(path, trailer, conf);
+-    } catch (Throwable t) {
+       context.getInputStreamWrapper().unbuffer();
++    } catch (Throwable t) {
+       IOUtils.closeQuietly(context.getInputStreamWrapper());
+       throw new CorruptHFileException("Problem reading HFile Trailer from file "
+           + context.getFilePath(), t);
+@@ -353,28 +353,36 @@
+    */
+   public void initMetaAndIndex(HFile.Reader reader) throws IOException {
+     ReaderContext context = reader.getContext();
+-    HFileBlock.FSReader blockReader = reader.getUncachedBlockReader();
+-    // Initialize an block iterator, and parse load-on-open blocks in the following.
+-    blockIter = blockReader.blockRange(trailer.getLoadOnOpenDataOffset(),
+-        context.getFileSize() - trailer.getTrailerSize());
+-    // Data index. We also read statistics about the block index written after
+-    // the root level.
+-    this.dataIndexReader = new HFileBlockIndex
+-        .CellBasedKeyBlockIndexReader(trailer.createComparator(), trailer.getNumDataIndexLevels());
+-    dataIndexReader.readMultiLevelIndexRoot(blockIter.nextBlockWithBlockType(BlockType.ROOT_INDEX),
+-        trailer.getDataIndexCount());
+-    reader.setDataBlockIndexReader(dataIndexReader);
+-    // Meta index.
+-    this.metaIndexReader = new HFileBlockIndex.ByteArrayKeyBlockIndexReader(1);
+-    metaIndexReader.readRootIndex(blockIter.nextBlockWithBlockType(BlockType.ROOT_INDEX),
++    try {
++      HFileBlock.FSReader blockReader = reader.getUncachedBlockReader();
++      // Initialize an block iterator, and parse load-on-open blocks in the following.
++      blockIter = blockReader.blockRange(trailer.getLoadOnOpenDataOffset(),
++          context.getFileSize() - trailer.getTrailerSize());
++      // Data index. We also read statistics about the block index written after
++      // the root level.
++      this.dataIndexReader =
++        new HFileBlockIndex.CellBasedKeyBlockIndexReader(trailer.createComparator(), trailer.getNumDataIndexLevels());
++      dataIndexReader
++        .readMultiLevelIndexRoot(blockIter.nextBlockWithBlockType(BlockType.ROOT_INDEX), trailer.getDataIndexCount());
++      reader.setDataBlockIndexReader(dataIndexReader);
++      // Meta index.
++      this.metaIndexReader = new HFileBlockIndex.ByteArrayKeyBlockIndexReader(1);
++      metaIndexReader.readRootIndex(blockIter.nextBlockWithBlockType(BlockType.ROOT_INDEX),
+         trailer.getMetaIndexCount());
+-    reader.setMetaBlockIndexReader(metaIndexReader);
+-    loadMetaInfo(blockIter, hfileContext);
+-    reader.setDataBlockEncoder(HFileDataBlockEncoderImpl.createFromFileInfo(this));
+-    // Load-On-Open info
+-    HFileBlock b;
+-    while ((b = blockIter.nextBlock()) != null) {
+-      loadOnOpenBlocks.add(b);
++      reader.setMetaBlockIndexReader(metaIndexReader);
++      loadMetaInfo(blockIter, hfileContext);
++      reader.setDataBlockEncoder(HFileDataBlockEncoderImpl.createFromFileInfo(this));
++      // Load-On-Open info
++      HFileBlock b;
++      while ((b = blockIter.nextBlock()) != null) {
++        loadOnOpenBlocks.add(b);
++      }
++      // close the block reader
++      context.getInputStreamWrapper().unbuffer();
++    } catch (Throwable t) {
++      IOUtils.closeQuietly(context.getInputStreamWrapper());
++      throw new CorruptHFileException("Problem reading data index and meta index from file "
++        + context.getFilePath(), t);
+     }
+   }
+ 

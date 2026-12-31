@@ -1,0 +1,24 @@
+1_HBase upstream-fix oracle (socket exhaustion track, MELT_bench/docs/S15_socket_exhaustion.md)
+
+Fix: HBASE-25287 "Forgetting to unbuffer streams results in many CLOSE_WAIT sockets when loading files" (#2699)
+Commit: apache/hbase branch-2.4 f526ce6814b2cac1bb04fda04b7f875317a16264 (2020-12-10), contained in rel/2.4.1, not in rel/2.4.0 (other branches: 2a5250a21e, 210d8a7b56, 635c911532; branch-1 backport a6b0d5bef6).
+Change: HFileInfo.initTrailerAndContext calls unbuffer() on success (not only on failure), and initMetaAndIndex wraps the load-on-open reads in try/catch and calls
+context.getInputStreamWrapper().unbuffer() after the last block, so the DFSInputStream of every opened HFile reader releases its DataNode connection.
+fix.patch = `git show f526ce6814` from the local blob:none clone MELT_bench_JLeaks/pilot/repos/apache__hbase (lazy fetch of the patch and of the rel/2.4.0 HFileInfo.java approved by the user 2026-12-24).
+
+== Re-triage 2026-12-28 (after both oracles failed) ==
+The leaked CLOSE_WAIT socket of each trigger is held by the idle reader of the committed HFile of the new table's open region:
+HStoreFile.initialReader -> StoreFileReader.context -> ReaderContext.fsdis -> FSDataInputStreamWrapper.streamNoFsChecksum -> DFSInputStream.blockReader -> BlockReaderRemote2.peer.
+HBASE-25287 adds unbuffer() calls in HFileInfo, but FSDataInputStreamWrapper.unbuffer() (2.4.0 = 2.4.1) caches the first stream it is called on; in 2.4.1 that is the
+fs-checksum stream, which prepareForBlockReader() closes right after, so the later unbuffer() hits the closed stream and the no-checksum stream keeps its block reader.
+Second fix needed: HBASE-28338 "Bounded leak of FSDataInputStream buffers from checksum switching" (master 256f10be78, branch-2 c28e285cb5, branch-2.6 db8ae95e28;
+fixVersions 2.6.0 / 3.0.0-beta-2; not in any 2.4.x/2.5.x): unbuffer() calls getStream(shouldUseHBaseChecksum()).unbuffer(). First release with both fixes: 2.6.0.
+Classpath-prefix legs (27-81 triggers): 25287 only 25 CLOSE_WAIT / 27; 28338 only 26 / 28; both 0 / 77 (fd flat, reads work).
+
+Label (user decision 2026-12-28, S16 #11): "HBASE-25287 (effective only together with HBASE-28338)".
+
+SC (MELT_bench_static_compare): fix.patch is ONE unified diff of both changes, made 2026-12-31 from the pristine 2.4.0 source (src/1_HBase): upstream_f526ce6814_hbase25287.patch
+(HBASE-25287, `git show f526ce6814`, applied with patch -p1) plus hbase28338_backport_plain.diff (MELT_bench fix_hbase28338_backport.patch, a plain diff of
+FSDataInputStreamWrapper.java: the HBASE-28338 change backported to 2.4.0), then `diff -ruN` of the two files. `sc.py oracle 1_HBase` applies it, compiles both files with
+sc_build.py (javac --release of the shipped classes) and swaps the classes into the run tree (/work), then sends the leak trigger budget_triggers times. MELT_bench's
+two-fix oracle (2026-12-28, PASS, 722 triggers) used the same two source changes.

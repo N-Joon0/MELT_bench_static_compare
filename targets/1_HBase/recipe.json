@@ -1,0 +1,36 @@
+{
+  "num": 1,
+  "name": "1_HBase",
+  "issue": "HBASE-25287 (effective only together with HBASE-28338)",
+  "jdk": "11",
+  "resource_class": "socket",
+  "melt_bench_commit": "fd2aec6 (MELT_socket clone of MELT_bench, branch socket-exp)",
+  "dist": {
+    "url": "https://archive.apache.org/dist/hbase/2.4.0/hbase-2.4.0-bin.tar.gz",
+    "dir": "hbase-2.4.0",
+    "alg": "sha512",
+    "sha": "e9bc5f2d7d367b5a73e56613fb21bb011a70146ff50d755474853b019e0c4477d3342210fcfcaf9fd1d0088cd0da89c721890df008fd0997cc25be36bf0ab4ba"
+  },
+  "source": {
+    "url": "https://archive.apache.org/dist/hbase/2.4.0/hbase-2.4.0-src.tar.gz",
+    "checksum_alg": "sha512",
+    "checksum_url_suffix": ".sha512"
+  },
+  "leak_files": [
+    "hbase-server/src/main/java/org/apache/hadoop/hbase/io/hfile/HFileInfo.java",
+    "hbase-server/src/main/java/org/apache/hadoop/hbase/io/FSDataInputStreamWrapper.java"
+  ],
+  "leak_fd_kind": "socket",
+  "run": {
+    "sessions": 1,
+    "max_triggers": 1000,
+    "fd_limit": 1024,
+    "measure_cmdline_contains": null
+  },
+  "docker": {
+    "add_host": [
+      "1-HBase-base:127.0.0.1"
+    ]
+  },
+  "upstream_source_page": "https://github.com/apache/hbase/tree/rel/2.4.0 (source archive hbase-2.4.0-src.tar.gz, published sha512)"
+}
