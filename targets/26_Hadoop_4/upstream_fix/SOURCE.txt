@@ -1,0 +1,16 @@
+26_Hadoop_4 upstream-fix oracle (socket exhaustion track, MELT_bench/docs/S15_socket_exhaustion.md)
+
+Fix: HDFS-15709 "Socket file descriptor leak in StripedBlockChecksumReconstructor" (#2518)
+Commits: trunk 40f7543a6d5765c98d41c78736124b7b7f078aa2; branch-3.3 cherry-pick edd9b659caf77d14caf6df88bac3cedf025e1f25 (first release 3.3.1; also in 3.2.2/3.2.3). Not in 3.3.0.
+Change: StripedBlockChecksumReconstructor implements Closeable (close() = stripedReader.close() + cleanup(); reconstruct() no longer calls cleanup() in finally),
+and BlockChecksumHelper.BlockGroupNonStripedChecksumComputer.recalculateChecksum uses the reconstructor in try-with-resources, so the striped readers (DataNode sockets) are closed.
+fix.patch = `git show edd9b659caf` from the local blob:none clone MELT_bench_JLeaks/pilot/repos/apache__hadoop (lazy fetch approved by the user 2026-12-24).
+
+SC (MELT_bench_static_compare): fix.patch is copied unchanged from the MELT_bench socket scenario (MELT_socket clone fd2aec6, scenarios/26_Hadoop_4/upstream_fix). `sc.py oracle 26_Hadoop_4`
+applies it to the pristine source of the bug version (src/26_Hadoop_4), compiles the changed files with sc_build.py (javac --release of the shipped classes) and swaps the classes
+into the run tree (/work), then sends the leak trigger budget_triggers times (results/26_Hadoop_4/reference.json). The class copies and swap instructions of MELT_bench are not used here.
+
+fix.patch is a BACKPORT, not the upstream diff as is: `git show edd9b659caf` (kept as upstream_edd9b659caf.patch) applies to 3.3.0 only in part (2 of the 4
+StripedBlockChecksumReconstructor hunks fail on context: 3.3.0 still has `targetBuffer.array()` where the fix's context has `getBufferArray(targetBuffer)`, HDFS-15643,
+a separate later change that is not taken). MELT_bench applied those two hunks by hand with the same semantics (remove the try/finally cleanup() in reconstruct(),
+add close()); fix.patch here is that applied change (MELT_bench hdfs15709_applied_to_3.3.0.diff) with its paths rewritten to a/ b/ relative to the source root.

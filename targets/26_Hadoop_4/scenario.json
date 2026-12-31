@@ -1,0 +1,13 @@
+{
+  "name": "26_Hadoop_4",
+  "issue_id": "HDFS striped block checksum, recalculateChecksum reconstruction readers not closed (Hadoop 3.3.0, lead R05-05)",
+  "port": 50011,
+  "health": {"kind": "tcp", "port": 50011},
+  "boot_script": "boot.sh",
+  "process_match": ["melt.node=dn1"],
+  "triggers_file": "triggers.json",
+  "prepare": "bash /scenario/prepare.sh",
+  "prepare_timeout": 300,
+  "boot_timeout": 300,
+  "check_wait": 90
+}

@@ -1,0 +1,5 @@
+{"_comment": "26_Hadoop_4: one trigger = `hdfs dfs -checksum /ec/f1` of the erasure-coded file (XOR-2-1-1024k, 6 MB) while the DataNode with internal block 0 is dead: the checksum request goes to DataNode 1 (internal block 1), which recalculates the missing block (BlockChecksumHelper.recalculateChecksum) and leaves 2 sockets of the reconstruction readers open. The command prints the file checksum and exits 0. The CLI runs from the pristine tree inside the target container.",
+ "triggers": [
+  {"id": "leak_ec_checksum", "group": "leak", "adapter": "exec", "timeout_s": 90, "events_per_trigger": 1,
+   "spec": {"ok_exit": [0], "cmd": ["bash", "-c", "export JAVA_HOME=/usr/lib/jvm/java-11-openjdk-amd64 HADOOP_HOME=/work/hadoop-3.3.0 HADOOP_CONF_DIR=/work/run/conf_client JAVA_TOOL_OPTIONS=-XX:ActiveProcessorCount=4 HADOOP_ROOT_LOGGER=WARN,console HADOOP_LOG_DIR=/logs/hdfs/client; /work/hadoop-3.3.0/bin/hdfs dfs -checksum /ec/f1"]}}
+]}
