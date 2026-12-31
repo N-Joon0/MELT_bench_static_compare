@@ -1,0 +1,11 @@
+{
+  "name": "55_Hadoop_10",
+  "issue_id": "HADOOP-7146 (Hadoop 1.2.1 ipc.Server never closes the read and write selectors when an RPC server stops; the TaskTracker stops and re-creates its RPC server on every ReinitTrackerAction of a restarted JobTracker; fixed 0.22.0, never in branch-1)",
+  "port": 50060,
+  "health": {"kind": "tcp", "port": 50060},
+  "boot_script": "boot.sh",
+  "process_match": ["melt.node=tt"],
+  "triggers_file": "triggers.json",
+  "boot_timeout": 240,
+  "check_wait": 60
+}

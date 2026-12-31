@@ -1,0 +1,28 @@
+{
+  "num": 55,
+  "name": "55_Hadoop_10",
+  "issue": "HADOOP-7146",
+  "jdk": "11",
+  "resource_class": "socket",
+  "melt_bench_commit": "fd2aec6 (MELT_socket clone of MELT_bench, branch socket-exp)",
+  "dist": {
+    "url": "https://archive.apache.org/dist/hadoop/core/hadoop-1.2.1/hadoop-1.2.1-bin.tar.gz",
+    "dir": "hadoop-1.2.1",
+    "alg": "sha256",
+    "sha": "39b8c56dcdf88efb46486e0a1cb47426d5684d5c31e55949a8495d3e191fb2dc"
+  },
+  "source": {
+    "url": "https://archive.apache.org/dist/hadoop/core/hadoop-1.2.1/hadoop-1.2.1.tar.gz"
+  },
+  "leak_files": [
+    "src/core/org/apache/hadoop/ipc/Server.java"
+  ],
+  "leak_fd_kind": "socket",
+  "run": {
+    "sessions": 1,
+    "max_triggers": 320,
+    "fd_limit": 1024,
+    "measure_cmdline_contains": null
+  },
+  "upstream_source_page": "https://github.com/apache/hadoop/tree/release-1.2.1 (source release hadoop-1.2.1.tar.gz; 1.2.1 publishes its digests only in .mds files: sha256 94a1181771f173bdb55c8f901722825866396091f0516bdd12b34dc3de1706a1 of the local copy equals hadoop-1.2.1.tar.gz.mds, the dist sha256 equals hadoop-1.2.1-bin.tar.gz.mds; so the source has no checksum_alg and fetch pins its sha256)"
+}

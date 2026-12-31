@@ -1,0 +1,5 @@
+{"_comment": "55_Hadoop_10 (HADOOP-7146): one trigger = one JobTracker restart (trigger.sh: jt.sh stop + start, then wait for the TaskTracker's 'Reinitializing local state' and the new JobTracker's 'Adding tracker' line). The restarted JobTracker answers the running TaskTracker's heartbeat with ReinitTrackerAction; TaskTracker.run() calls close() (taskReportServer.stop()) and initialize() (new RPC server) in the same JVM; every stopped RPC server leaks its read and write selector (6 fds). The JobTracker is a dependency JVM at the same fd limit (pristine tree); the TaskTracker is the leaking JVM.",
+ "triggers": [
+  {"id": "leak_jt_restart_tt_reinit", "group": "leak", "adapter": "exec", "timeout_s": 120, "events_per_trigger": 1,
+   "spec": {"ok_exit": [0], "cmd": ["bash", "/scenario/trigger.sh"]}}
+]}

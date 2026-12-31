@@ -1,0 +1,163 @@
+commit 2f6c03ad54725e59e3d18866cfaaea734bb37c82
+Author: Todd Lipcon <todd@apache.org>
+Date:   Thu May 26 07:48:03 2011 +0000
+
+    HADOOP-7146. RPC server leaks file descriptors. Contributed by Todd Lipcon.
+    
+    git-svn-id: https://svn.apache.org/repos/asf/hadoop/common/trunk@1127811 13f79535-47bb-0310-9956-ffa450edef68
+
+diff --git a/src/java/org/apache/hadoop/ipc/Server.java b/src/java/org/apache/hadoop/ipc/Server.java
+index 83c5a354eb1..dd7313c134b 100644
+--- a/src/java/org/apache/hadoop/ipc/Server.java
++++ b/src/java/org/apache/hadoop/ipc/Server.java
+@@ -322,9 +322,8 @@ public Listener() throws IOException {
+       selector= Selector.open();
+       readers = new Reader[readThreads];
+       for (int i = 0; i < readThreads; i++) {
+-        Selector readSelector = Selector.open();
+-        Reader reader = new Reader("Socket Reader #" + (i + 1) + " for port " + port,
+-                                   readSelector);
++        Reader reader = new Reader(
++            "Socket Reader #" + (i + 1) + " for port " + port);
+         readers[i] = reader;
+         reader.start();
+       }
+@@ -337,42 +336,53 @@ public Listener() throws IOException {
+     
+     private class Reader extends Thread {
+       private volatile boolean adding = false;
+-      private Selector readSelector = null;
++      private final Selector readSelector;
+ 
+-      Reader(String name, Selector readSelector) {
++      Reader(String name) throws IOException {
+         super(name);
+-        this.readSelector = readSelector;
++
++        this.readSelector = Selector.open();
+       }
++      
+       public void run() {
+         LOG.info("Starting " + getName());
+-        synchronized (this) {
+-          while (running) {
+-            SelectionKey key = null;
+-            try {
+-              readSelector.select();
+-              while (adding) {
+-                this.wait(1000);
+-              }              
+-
+-              Iterator<SelectionKey> iter = readSelector.selectedKeys().iterator();
+-              while (iter.hasNext()) {
+-                key = iter.next();
+-                iter.remove();
+-                if (key.isValid()) {
+-                  if (key.isReadable()) {
+-                    doRead(key);
+-                  }
++        try {
++          doRunLoop();
++        } finally {
++          try {
++            readSelector.close();
++          } catch (IOException ioe) {
++            LOG.error("Error closing read selector in " + this.getName(), ioe);
++          }
++        }
++      }
++
++      private synchronized void doRunLoop() {
++        while (running) {
++          SelectionKey key = null;
++          try {
++            readSelector.select();
++            while (adding) {
++              this.wait(1000);
++            }              
++
++            Iterator<SelectionKey> iter = readSelector.selectedKeys().iterator();
++            while (iter.hasNext()) {
++              key = iter.next();
++              iter.remove();
++              if (key.isValid()) {
++                if (key.isReadable()) {
++                  doRead(key);
+                 }
+-                key = null;
+-              }
+-            } catch (InterruptedException e) {
+-              if (running) {                      // unexpected -- log it
+-                LOG.info(getName() + " caught: " +
+-                         StringUtils.stringifyException(e));
+               }
+-            } catch (IOException ex) {
+-              LOG.error("Error in Reader", ex);
++              key = null;
+             }
++          } catch (InterruptedException e) {
++            if (running) {                      // unexpected -- log it
++              LOG.info(getName() + " unexpectedly interrupted", e);
++            }
++          } catch (IOException ex) {
++            LOG.error("Error in Reader", ex);
+           }
+         }
+       }
+@@ -614,7 +624,7 @@ Reader getReader() {
+ 
+   // Sends responses of RPC back to clients.
+   private class Responder extends Thread {
+-    private Selector writeSelector;
++    private final Selector writeSelector;
+     private int pending;         // connections waiting to register
+     
+     final static int PURGE_INTERVAL = 900000; // 15mins
+@@ -630,6 +640,19 @@ private class Responder extends Thread {
+     public void run() {
+       LOG.info(getName() + ": starting");
+       SERVER.set(Server.this);
++      try {
++        doRunLoop();
++      } finally {
++        LOG.info("Stopping " + this.getName());
++        try {
++          writeSelector.close();
++        } catch (IOException ioe) {
++          LOG.error("Couldn't close write selector in " + this.getName(), ioe);
++        }
++      }
++    }
++    
++    private void doRunLoop() {
+       long lastPurgeTime = 0;   // last check for old calls.
+ 
+       while (running) {
+@@ -691,11 +714,9 @@ public void run() {
+           LOG.warn("Out of Memory in server select", e);
+           try { Thread.sleep(60000); } catch (Exception ie) {}
+         } catch (Exception e) {
+-          LOG.warn("Exception in Responder " + 
+-                   StringUtils.stringifyException(e));
++          LOG.warn("Exception in Responder", e);
+         }
+       }
+-      LOG.info("Stopping " + this.getName());
+     }
+ 
+     private void doAsyncWrite(SelectionKey key) throws IOException {
+@@ -1460,12 +1481,10 @@ public Writable run() throws Exception {
+           }
+         } catch (InterruptedException e) {
+           if (running) {                          // unexpected -- log it
+-            LOG.info(getName() + " caught: " +
+-                     StringUtils.stringifyException(e));
++            LOG.info(getName() + " unexpectedly interrupted", e);
+           }
+         } catch (Exception e) {
+-          LOG.info(getName() + " caught: " +
+-                   StringUtils.stringifyException(e));
++          LOG.info(getName() + " caught an exception", e);
+         }
+       }
+       LOG.info(getName() + ": exiting");

@@ -1,0 +1,22 @@
+55_Hadoop_10 upstream-fix oracle (socket exhaustion track, MELT_bench/docs/S15_socket_exhaustion.md)
+
+Fix: HADOOP-7146 "RPC server leaks file descriptors" (Todd Lipcon, resolved 2011-05-26). trunk commit 2f6c03ad547 (git-svn r1127811), branch-0.22 commit 01429139b67
+(first release 0.22.0; also in the 0.23 line). Never committed to branch-1: Hadoop 1.2.1 (the last 1.x release) still has the bug, so there is no fixed 1.x release.
+The fix: ipc.Server Reader.run() closes its readSelector in a finally block, Responder.run() closes its writeSelector in a finally block.
+fix.patch = `git show 2f6c03ad547 -- src/java/org/apache/hadoop/ipc/Server.java` (the upstream source change), fix_full_with_test.patch = whole commit (CHANGES.txt + TestIPC),
+both from the local blob:none clone MELT_bench_JLeaks/pilot/repos/apache__hadoop (lazy fetch pre-approved by the user 2026-12-27).
+
+HAND BACKPORT (fix.patch does not apply to 1.2.1): in trunk at the time of the fix, Reader extends Thread and Listener.doStop() already calls Reader.shutdown()
+(readSelector.wakeup() + join, from the trunk version of HADOOP-6713), so the reader leaves select() when the server stops and the new finally block runs. In 1.2.1
+(branch-1 backport of the same reader pool) Reader is a Runnable in an Executors pool and doStop() only calls readPool.shutdown(), which neither wakes nor interrupts
+the reader blocked in readSelector.select(): a finally block alone would never run. fix_backport_1.2.1.patch (what was compiled; in SC it is fix.patch, the upstream diff is upstream_2f6c03ad547.patch) therefore has three parts:
+ (a) Reader.run(): loop moved to doRunLoop(), readSelector.close() in finally (HADOOP-7146);
+ (b) Reader.shutdown() { readSelector.wakeup(); } and doStop() calls it for every reader before readPool.shutdown() (0.22 Reader.shutdown() without the join, which a pool
+     runnable cannot do); without (b) the read selector (3 of the 6 fds per server stop) would still leak;
+ (c) Responder.run(): loop moved to doRunLoop(), writeSelector.close() in finally, "Stopping ..." log moved into the finally (HADOOP-7146). The responder is already
+     woken by responder.interrupt() in Server.stop().
+Whole-release alternative rejected: 0.22.0 is a different MR1 line (other TaskTracker/JobTracker code, other configs), 0.23+ has no JobTracker/TaskTracker.
+
+SC (MELT_bench_static_compare): fix.patch is copied unchanged from the MELT_bench socket scenario (MELT_socket clone fd2aec6, scenarios/55_Hadoop_10/upstream_fix). `sc.py oracle 55_Hadoop_10`
+applies it to the pristine source of the bug version (src/55_Hadoop_10), compiles the changed files with sc_build.py (javac --release of the shipped classes) and swaps the classes
+into the run tree (/work), then sends the leak trigger budget_triggers times (results/55_Hadoop_10/reference.json). The class copies and swap instructions of MELT_bench are not used here.

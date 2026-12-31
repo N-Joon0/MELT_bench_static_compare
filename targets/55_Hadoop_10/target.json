@@ -1,0 +1,10 @@
+{
+  "num": 55,
+  "name": "55_Hadoop_10",
+  "lead_id": "R11-16",
+  "project": "Apache Hadoop (IPC server, used by NameNode, DataNode and others)",
+  "batch": 1,
+  "jdk": "11",
+  "resource_class_final": "selector",
+  "gc_reclaim": "불가"
+}

@@ -1,0 +1,70 @@
+--- a/src/core/org/apache/hadoop/ipc/Server.java
++++ b/src/core/org/apache/hadoop/ipc/Server.java
+@@ -366,6 +366,18 @@
+       }
+       public void run() {
+         LOG.info("Starting SocketReader");
++        try {
++          doRunLoop();
++        } finally {
++          try {
++            readSelector.close();
++          } catch (IOException ioe) {
++            LOG.error("Error closing read selector in SocketReader", ioe);
++          }
++        }
++      }
++
++      private void doRunLoop() {
+         synchronized (this) {
+           while (running) {
+             SelectionKey key = null;
+@@ -419,6 +431,10 @@
+         adding = false;
+         this.notify();        
+       }
++
++      void shutdown() {
++        readSelector.wakeup();
++      }
+     }
+ 
+     /** cleanup connections from connectionList. Choose a random range
+@@ -607,6 +623,9 @@
+           LOG.info(getName() + ":Exception in closing listener socket. " + e);
+         }
+       }
++      for (Reader r : readers) {
++        r.shutdown();
++      }
+       readPool.shutdown();
+     }
+ 
+@@ -637,6 +656,19 @@
+     public void run() {
+       LOG.info(getName() + ": starting");
+       SERVER.set(Server.this);
++      try {
++        doRunLoop();
++      } finally {
++        LOG.info("Stopping " + this.getName());
++        try {
++          writeSelector.close();
++        } catch (IOException ioe) {
++          LOG.error("Couldn't close write selector in " + this.getName(), ioe);
++        }
++      }
++    }
++
++    private void doRunLoop() {
+       long lastPurgeTime = 0;   // last check for old calls.
+ 
+       while (running) {
+@@ -700,7 +732,6 @@
+                    StringUtils.stringifyException(e));
+         }
+       }
+-      LOG.info("Stopping " + this.getName());
+     }
+ 
+     private void doAsyncWrite(SelectionKey key) throws IOException {
