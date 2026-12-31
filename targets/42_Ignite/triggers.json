@@ -1,0 +1,5 @@
+{"_comment": "42_Ignite (IGNITE-9657): periodic leak, no client call reaches it. The condition is created at boot (boot.sh: the node's TcpDiscoveryVmIpFinder lists only the unresolvable host nohost1.invalid:47500, the issue's condition); the join loop then retries every reconnectDelay (2 s) forever and each round leaks the bound socket(s) TcpDiscoverySpi.createSocket made before InetAddress.getByName threw. One trigger = wait one join-retry period (2 s) inside the container (trigger.sh), as 30_Flume_3 waits for one retry round; Ignite has no per-round log line at INFO, so the wait is by time. events_per_trigger = 1 join round.",
+ "triggers": [
+  {"id": "leak_join_retry_period", "group": "leak", "adapter": "exec", "timeout_s": 30, "events_per_trigger": 1,
+   "spec": {"ok_exit": [0], "cmd": ["bash", "/scenario/trigger.sh"]}}
+]}

@@ -1,0 +1,30 @@
+{
+  "num": 42,
+  "name": "42_Ignite",
+  "issue": "IGNITE-9657",
+  "jdk": "11",
+  "resource_class": "socket",
+  "melt_bench_commit": "fd2aec6 (MELT_socket clone of MELT_bench, branch socket-exp; scenario files unchanged since c8e0461)",
+  "dist": {
+    "url": "https://archive.apache.org/dist/ignite/2.6.0/apache-ignite-fabric-2.6.0-bin.zip",
+    "dir": "apache-ignite-fabric-2.6.0-bin",
+    "alg": "sha512",
+    "sha": "7dbd1442073557c5125e500e6a267243af8d72f73352fb67bea4b7ab448b8faa803aae03984d781fd96aa89736943b7540b73aa091055d466605ecbe940c32e3"
+  },
+  "source": {
+    "url": "https://archive.apache.org/dist/ignite/2.6.0/apache-ignite-2.6.0-src.zip",
+    "checksum_alg": "sha512",
+    "checksum_url_suffix": ".sha512"
+  },
+  "leak_files": [
+    "modules/core/src/main/java/org/apache/ignite/spi/discovery/tcp/TcpDiscoverySpi.java"
+  ],
+  "leak_fd_kind": "socket",
+  "run": {
+    "sessions": 1,
+    "max_triggers": 200,
+    "fd_limit": 1024,
+    "measure_cmdline_contains": null
+  },
+  "upstream_source_page": "https://github.com/apache/ignite/tree/2.6.0 (source archive apache-ignite-2.6.0-src.zip, published sha512)"
+}

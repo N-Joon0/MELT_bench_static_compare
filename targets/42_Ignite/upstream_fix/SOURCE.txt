@@ -1,0 +1,14 @@
+42_Ignite upstream-fix oracle (socket exhaustion track, MELT_bench/docs/S15_socket_exhaustion.md)
+
+Fix: IGNITE-9657 "socket leak in TcpDiscoverySpi" (ezhuravl). Commit 6c3a486f0d7f0dd55c377af233d7c525d86f600a (master, 2018-09-21, "IGNITE-9657 IGNITE-9657 Fixed
+socket leak in TcpDiscoverySpi"), JIRA fix version 2.7, first release 2.7.0 (2.6.0 is the last release with the bug). Change in TcpDiscoverySpi: the body of
+openSocket(Socket, InetSocketAddress, helper) (host resolution, connect, header write) and of createSocket() (new Socket / bind / setTcpNoDelay) is wrapped in
+try/catch that calls U.closeQuiet(sock) and rethrows, so an UnknownHostException (or any IOException / timeout) no longer leaves the created socket open.
+fix_full_with_test.patch = the whole commit (https://github.com/apache/ignite/commit/6c3a486f0d7f0dd55c377af233d7c525d86f600a.patch, downloaded 2026-12-27, download
+pre-approved for the socket track; sha256 88134ab801cc0a8b20f7e6de64ee94596929454ec333b504e1a4357a3a43a2c5; it also adds TcpClientDiscoveryUnresolvedHostTest and a suite
+line). fix.patch = its TcpDiscoverySpi.java hunk only, rebased to 2.6.0: the commit's hunk applied to the 2.6.0 file with `patch -p1` cleanly at offset -58 lines
+(both hunks, no fuzz), fix.patch is the diff of the 2.6.0 file before/after (same content change, 2.6.0 line numbers 1440 and 1468).
+
+SC (MELT_bench_static_compare): fix.patch is copied unchanged from the MELT_bench socket scenario (MELT_socket clone fd2aec6, scenarios/42_Ignite/upstream_fix). `sc.py oracle 42_Ignite`
+applies it to the pristine source of the bug version (src/42_Ignite), compiles the changed files with sc_build.py (javac --release of the shipped classes) and swaps the classes
+into the run tree (/work), then sends the leak trigger budget_triggers times (results/42_Ignite/reference.json). The class copies and swap instructions of MELT_bench are not used here.

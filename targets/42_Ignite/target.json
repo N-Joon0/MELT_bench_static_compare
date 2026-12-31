@@ -1,0 +1,10 @@
+{
+  "num": 42,
+  "name": "42_Ignite",
+  "lead_id": "R08-12",
+  "project": "Apache Ignite (TcpDiscoverySpi)",
+  "batch": 2,
+  "jdk": "11",
+  "resource_class_final": "socket",
+  "gc_reclaim": "가능"
+}

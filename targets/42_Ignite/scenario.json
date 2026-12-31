@@ -1,0 +1,11 @@
+{
+  "name": "42_Ignite",
+  "issue_id": "IGNITE-9657 (Ignite 2.6.0 TcpDiscoverySpi.openSocket/createSocket: the bound Socket is not closed when the ipFinder host cannot be resolved; the join loop retries every 2 s; fixed 2.7.0)",
+  "port": 47500,
+  "health": {"kind": "tcp", "port": 47500},
+  "boot_script": "boot.sh",
+  "process_match": ["org.apache.ignite.startup.cmdline.CommandLineStartup"],
+  "triggers_file": "triggers.json",
+  "boot_timeout": 180,
+  "check_wait": 60
+}
