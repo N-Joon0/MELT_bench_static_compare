@@ -1,0 +1,10 @@
+{
+  "num": 35,
+  "name": "35_Hadoop_5",
+  "lead_id": "R07-30",
+  "project": "Apache Hadoop YARN JobHistoryServer",
+  "batch": 1,
+  "jdk": "11",
+  "resource_class_final": "socket",
+  "gc_reclaim": "불가"
+}

@@ -1,0 +1,5 @@
+{"_comment": "35_Hadoop_5: one trigger = one view of the container log page of the JobHistory Server for the aggregated IFile of the pi job (GET /jobhistory/logs/<nm>/<container>/<container>/root; the path is written by prepare.sh into /work/run/log_path). IndexedFileAggregatedLogsBlock.readContainerLog opens the HDFS file and never closes it: one socket to the DataNode stays open per view. The request is sent with curl inside the target container (the path is only known after prepare); curl -f fails on HTTP errors.",
+ "triggers": [
+  {"id": "leak_log_view", "group": "leak", "adapter": "exec", "timeout_s": 60, "events_per_trigger": 1,
+   "spec": {"ok_exit": [0], "cmd": ["bash", "-c", "curl -sf -o /dev/null -m 50 \"http://127.0.0.1:19888$(cat /work/run/log_path)\""]}}
+]}

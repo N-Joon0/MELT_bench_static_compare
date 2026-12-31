@@ -1,0 +1,10 @@
+35_Hadoop_5 upstream-fix oracle (socket exhaustion track, MELT_bench/docs/S15_socket_exhaustion.md)
+
+Fix: YARN-9336 "JobHistoryServer leaks CLOSE_WAIT tcp connections when using LogAggregationIndexedFileController"
+Commit: apache/hadoop c24af4b0d6fc32938b076161b5a8c86d38e3e0a1 (2019-03-12, trunk; in rel/release-3.3.0, NOT in rel/release-3.2.4)
+Change: IndexedFileAggregatedLogsBlock.readContainerLog opens the aggregated IFile with try-with-resources, so the FSDataInputStream (one DataNode socket) is closed after each view.
+fix.patch = `git show c24af4b0d6f` from the local clone MELT_bench_JLeaks/pilot/repos/apache__hadoop.
+
+SC (MELT_bench_static_compare): fix.patch is copied unchanged from the MELT_bench socket scenario (MELT_socket clone fd2aec6, scenarios/35_Hadoop_5/upstream_fix). `sc.py oracle 35_Hadoop_5`
+applies it to the pristine source of the bug version (src/35_Hadoop_5), compiles the changed files with sc_build.py (javac --release of the shipped classes) and swaps the classes
+into the run tree (/work), then sends the leak trigger budget_triggers times (results/35_Hadoop_5/reference.json). The class copies and swap instructions of MELT_bench are not used here.

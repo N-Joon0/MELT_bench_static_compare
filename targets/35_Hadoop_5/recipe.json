@@ -1,0 +1,36 @@
+{
+  "num": 35,
+  "name": "35_Hadoop_5",
+  "issue": "YARN-9336",
+  "jdk": "11",
+  "resource_class": "socket",
+  "melt_bench_commit": "fd2aec6 (MELT_socket clone of MELT_bench, branch socket-exp)",
+  "dist": {
+    "url": "https://archive.apache.org/dist/hadoop/common/hadoop-3.2.4/hadoop-3.2.4.tar.gz",
+    "dir": "hadoop-3.2.4",
+    "alg": "sha512",
+    "sha": "af45cbc9c8786dbe65c41be600f136218d4f3e8e4ec947c64c0bb4f919cedc91cdc5a55026f41b0037470c56ba7f625b29cb4935f7b6d5f0b242146c4e672af9"
+  },
+  "source": {
+    "in_dist": "share/hadoop/yarn/sources"
+  },
+  "leak_files": [
+    "hadoop-yarn-project/hadoop-yarn/hadoop-yarn-common/src/main/java/org/apache/hadoop/yarn/logaggregation/filecontroller/ifile/IndexedFileAggregatedLogsBlock.java"
+  ],
+  "swap_dirs": [
+    "hadoop-3.2.4/share/hadoop/common",
+    "hadoop-3.2.4/share/hadoop/hdfs",
+    "hadoop-3.2.4/share/hadoop/mapreduce",
+    "hadoop-3.2.4/share/hadoop/tools",
+    "hadoop-3.2.4/share/hadoop/yarn"
+  ],
+  "_swap_dirs_note": "Every share/hadoop dir except client/: hadoop-client-api-3.2.4.jar (shaded, first on the javac class path) relocates javax.servlet to org.apache.hadoop.shaded.javax.servlet, so the rebuilt IndexedFileAggregatedLogsBlock called request() with the shaded return type and every log page view failed with NoSuchMethodError (first control run 2026-12-31: 1500 of 1500 triggers failed, no EMFILE). The JobHistory Server does not load share/hadoop/client. Same setting as 79_Hadoop_16.",
+  "leak_fd_kind": "socket",
+  "run": {
+    "sessions": 1,
+    "max_triggers": 1500,
+    "fd_limit": 1024,
+    "measure_cmdline_contains": null
+  },
+  "upstream_source_page": "https://github.com/apache/hadoop/tree/rel/release-3.2.4 (source = share/hadoop/yarn/sources/hadoop-yarn-common-3.2.4-sources.jar of the shipped distribution, unpacked by fetch.sh at the upstream module path; the source archive hadoop-3.2.4-src.tar.gz is not in the local cache)"
+}
