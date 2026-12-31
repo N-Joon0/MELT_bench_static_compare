@@ -1,0 +1,13 @@
+{
+  "name": "71_Hadoop_15",
+  "issue_id": "HDFS striped checksum reconstruction leak (Hadoop 3.4.3, upstream test testStripedChecksumReconCleanupOnInitFailure)",
+  "port": 50011,
+  "health": {"kind": "tcp", "port": 50011},
+  "boot_script": "boot.sh",
+  "process_match": ["melt.node=dn1"],
+  "triggers_file": "triggers.json",
+  "prepare": "bash /scenario/prepare.sh",
+  "prepare_timeout": 300,
+  "boot_timeout": 300,
+  "check_wait": 90
+}

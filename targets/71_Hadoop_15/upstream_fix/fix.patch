@@ -1,0 +1,34 @@
+commit e272b86e2b4a6c8d4f81ae15632527c06718dbad
+Author: CapMoon <49219380+CapMoon@users.noreply.github.com>
+Date:   Fri Apr 24 09:47:54 2026 +0800
+
+    HDFS-17902. StripedBlockChecksumReconstructor leaks connections on init failure (#8393)
+
+diff --git a/hadoop-hdfs-project/hadoop-hdfs/src/main/java/org/apache/hadoop/hdfs/server/datanode/BlockChecksumHelper.java b/hadoop-hdfs-project/hadoop-hdfs/src/main/java/org/apache/hadoop/hdfs/server/datanode/BlockChecksumHelper.java
+index 1ff0c3317e0..0955a3ff5cc 100644
+--- a/hadoop-hdfs-project/hadoop-hdfs/src/main/java/org/apache/hadoop/hdfs/server/datanode/BlockChecksumHelper.java
++++ b/hadoop-hdfs-project/hadoop-hdfs/src/main/java/org/apache/hadoop/hdfs/server/datanode/BlockChecksumHelper.java
+@@ -713,6 +713,7 @@ private void recalculateChecksum(int errBlkIndex, long blockLength)
+           new StripedBlockChecksumMd5CrcReconstructor(
+               getDatanode().getErasureCodingWorker(), stripedReconInfo,
+               blockChecksumBuf, blockLength)) {
++        checksumRecon.init();
+         checksumRecon.reconstruct();
+ 
+         DataChecksum checksum = checksumRecon.getChecksum();
+diff --git a/hadoop-hdfs-project/hadoop-hdfs/src/main/java/org/apache/hadoop/hdfs/server/datanode/erasurecode/StripedBlockChecksumReconstructor.java b/hadoop-hdfs-project/hadoop-hdfs/src/main/java/org/apache/hadoop/hdfs/server/datanode/erasurecode/StripedBlockChecksumReconstructor.java
+index a196935219e..44f5cb5898c 100644
+--- a/hadoop-hdfs-project/hadoop-hdfs/src/main/java/org/apache/hadoop/hdfs/server/datanode/erasurecode/StripedBlockChecksumReconstructor.java
++++ b/hadoop-hdfs-project/hadoop-hdfs/src/main/java/org/apache/hadoop/hdfs/server/datanode/erasurecode/StripedBlockChecksumReconstructor.java
+@@ -52,10 +52,9 @@ protected StripedBlockChecksumReconstructor(ErasureCodingWorker worker,
+     assert targetIndices != null;
+     this.checksumWriter = checksumWriter;
+     this.requestedLen = requestedBlockLength;
+-    init();
+   }
+ 
+-  private void init() throws IOException {
++  public void init() throws IOException {
+     initDecoderIfNecessary();
+     initDecodingValidatorIfNecessary();
+     getStripedReader().init();

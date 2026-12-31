@@ -1,0 +1,5 @@
+{"_comment": "71_Hadoop_15: one trigger = `hdfs dfs -checksum /ec/f4m` (getFileChecksum of the striped XOR-2-1 file) while DataNodes 2 and 3 are down: DataNode 1 runs the checksum reconstruction, initReaders fails ('Cant find minimum sources required'), the readers created before the failure stay open. The client prints 'Fail to get block checksum' and exits 1 BY DESIGN, so exit 1 counts as success. The CLI runs from the pristine tree inside the target container.",
+ "triggers": [
+  {"id": "leak_ec_checksum", "group": "leak", "adapter": "exec", "timeout_s": 90, "events_per_trigger": 1,
+   "spec": {"ok_exit": [1], "cmd": ["bash", "-c", "export JAVA_HOME=/usr/lib/jvm/java-11-openjdk-amd64 HADOOP_HOME=/work/hadoop-3.4.3 HADOOP_CONF_DIR=/work/run/conf_client JAVA_TOOL_OPTIONS=-XX:ActiveProcessorCount=4 HADOOP_ROOT_LOGGER=WARN,console HADOOP_LOG_DIR=/logs/hdfs/client; /work/hadoop-3.4.3/bin/hdfs dfs -checksum /ec/f4m"]}}
+]}

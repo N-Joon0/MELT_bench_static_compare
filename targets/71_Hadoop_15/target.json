@@ -1,0 +1,10 @@
+{
+  "num": 71,
+  "name": "71_Hadoop_15",
+  "lead_id": "R14-22",
+  "project": "Apache Hadoop HDFS (DataNode, erasure-coded block checksum)",
+  "batch": 1,
+  "jdk": "11",
+  "resource_class_final": "socket",
+  "gc_reclaim": "불가"
+}

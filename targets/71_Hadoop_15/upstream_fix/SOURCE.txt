@@ -1,0 +1,12 @@
+71_Hadoop_15 upstream-fix oracle (socket exhaustion track, MELT_bench/docs/S15_socket_exhaustion.md)
+
+Fix: HDFS-17902 "StripedBlockChecksumReconstructor leaks connections on init failure" (#8393)
+Commits: trunk e272b86e2b4a6c8d4f81ae15632527c06718dbad (2026-04-24); branch-3.5 ef33a26ae3b. Not in any release yet (not in rel/release-3.4.3, the target version).
+Change: StripedBlockChecksumReconstructor no longer calls init() in its constructor (init() becomes public); BlockChecksumHelper.recalculateChecksum calls checksumRecon.init()
+inside the try-with-resources, so close() (stripedReader.close() + cleanup()) also runs when init fails ("Cant find minimum sources required") and the readers created before the failure are closed.
+The upstream unit test is testStripedChecksumReconCleanupOnInitFailure (in fix_full_with_test.patch).
+fix.patch = `git show e272b86e2b4 -- <the two main files>` from the local blob:none clone MELT_bench_JLeaks/pilot/repos/apache__hadoop (lazy fetch approved by the user 2026-12-24).
+
+SC (MELT_bench_static_compare): fix.patch is copied unchanged from the MELT_bench socket scenario (MELT_socket clone fd2aec6, scenarios/71_Hadoop_15/upstream_fix). `sc.py oracle 71_Hadoop_15`
+applies it to the pristine source of the bug version (src/71_Hadoop_15), compiles the changed files with sc_build.py (javac --release of the shipped classes) and swaps the classes
+into the run tree (/work), then sends the leak trigger budget_triggers times (results/71_Hadoop_15/reference.json). The class copies and swap instructions of MELT_bench are not used here.
