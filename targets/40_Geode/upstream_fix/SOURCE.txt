@@ -1,0 +1,12 @@
+40_Geode upstream-fix oracle (socket exhaustion track, MELT_bench/docs/S15_socket_exhaustion.md)
+
+Fix: GEODE-9819 "fix durable client socket leak" (Darrel Schneider, PR #7266). support/1.14 commit 14e92a03ad51b27e441385771d3ebdef73399d76 (cherry-pick of develop
+97601eb2cd585f844b7f02bb73ba42fcb86a7cb4); first release 1.14.4 (rel/v1.14.4). In CacheClientNotifier.registerClientInternal the socket is closed when the response code is not
+SuccessfulServerToClient (and performPostAuthorization moves into the success branch); the rest of the commit only makes the class unit-testable (SocketMessageWriter passed in
+through a package-private getInstance; MessageDispatcher reads the delta-propagation flag from the proxy's cache instead of InternalDistributedSystem.getAnyInstance()).
+fix.patch = the two main-source files of the commit; fix_full_with_test.patch = the whole commit (https://github.com/apache/geode/commit/14e92a0.patch, download pre-approved
+for the socket track 2026-12-27).
+
+SC (MELT_bench_static_compare): fix.patch is copied unchanged from the MELT_bench socket scenario (MELT_socket clone fd2aec6, scenarios/40_Geode/upstream_fix). `sc.py oracle 40_Geode`
+applies it to the pristine source of the bug version (src/40_Geode), compiles the changed files with sc_build.py (javac --release of the shipped classes) and swaps the classes
+into the run tree (/work), then sends the leak trigger budget_triggers times (results/40_Geode/reference.json). The class copies and swap instructions of MELT_bench are not used here.

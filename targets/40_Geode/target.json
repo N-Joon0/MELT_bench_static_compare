@@ -1,0 +1,10 @@
+{
+  "num": 40,
+  "name": "40_Geode",
+  "lead_id": "R08-04",
+  "project": "Apache Geode cache server",
+  "batch": 2,
+  "jdk": "11",
+  "resource_class_final": "socket",
+  "gc_reclaim": "가능"
+}

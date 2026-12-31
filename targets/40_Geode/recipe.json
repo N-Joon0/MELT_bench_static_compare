@@ -1,0 +1,31 @@
+{
+  "num": 40,
+  "name": "40_Geode",
+  "issue": "GEODE-9819",
+  "jdk": "11",
+  "resource_class": "socket",
+  "melt_bench_commit": "fd2aec6 (MELT_socket clone of MELT_bench, branch socket-exp)",
+  "dist": {
+    "url": "https://archive.apache.org/dist/geode/1.14.3/apache-geode-1.14.3.tgz",
+    "dir": "apache-geode-1.14.3",
+    "alg": "sha256",
+    "sha": "5efb1c71db34ba3b7ce1004579f8b9b7a43eae30f42c37837d5abd68c6d778bd"
+  },
+  "source": {
+    "url": "https://archive.apache.org/dist/geode/1.14.3/apache-geode-1.14.3-src.tgz",
+    "checksum_alg": "sha256",
+    "checksum_url_suffix": ".sha256"
+  },
+  "leak_files": [
+    "geode-core/src/main/java/org/apache/geode/internal/cache/tier/sockets/CacheClientNotifier.java",
+    "geode-core/src/main/java/org/apache/geode/internal/cache/tier/sockets/MessageDispatcher.java"
+  ],
+  "leak_fd_kind": "socket",
+  "run": {
+    "sessions": 1,
+    "max_triggers": 3100,
+    "fd_limit": 1024,
+    "measure_cmdline_contains": null
+  },
+  "upstream_source_page": "https://github.com/apache/geode/tree/rel/v1.14.3 (source archive apache-geode-1.14.3-src.tgz, published sha256)"
+}

@@ -1,0 +1,5 @@
+{"_comment": "40_Geode (GEODE-9819, Geode 1.14.3): one trigger = one rejected duplicate durable client registration. The sidecar JVM of the session holds a running durable client (holder, durable-client-id unique per sidecar, subscription queue on s1, interest in r1, readyForEvents); each trigger creates one more subscription pool with the same durable id, which the server refuses in CacheClientNotifier.registerClientInternal (Duplicate durable clients are not allowed) while it keeps the accepted socket; the pool is destroyed right after. Survey: one new client JVM per trigger (work/round_08/R08-04/DurClient.java), same handshake.",
+ "triggers": [
+  {"id": "leak_dup_durable", "group": "leak", "adapter": "sidecar_java", "timeout_s": 60, "events_per_trigger": 1,
+   "spec": {"driver": "DupDurableDriver", "cp": ["base/apache-geode-1.14.3/lib/*.jar"], "args": []}}
+]}
