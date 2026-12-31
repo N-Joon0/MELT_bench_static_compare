@@ -1,0 +1,10 @@
+{
+  "num": 30,
+  "name": "30_Flume_3",
+  "lead_id": "R06-14",
+  "project": "Apache Flume (NetcatSource)",
+  "batch": 1,
+  "jdk": "11",
+  "resource_class_final": "socket",
+  "gc_reclaim": "불가"
+}

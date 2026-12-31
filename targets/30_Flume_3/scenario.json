@@ -1,0 +1,13 @@
+{
+  "name": "30_Flume_3",
+  "issue_id": "FLUME-2905 (Flume 1.7.0 NetcatSource.start() leaks its ServerSocketChannel when bind() fails; LifecycleSupervisor retries start() every 3 s; fixed 1.8.0)",
+  "port": 44440,
+  "health": {"kind": "tcp", "port": 44440},
+  "boot_script": "boot.sh",
+  "process_match": ["org.apache.flume.node.Application"],
+  "triggers_file": "triggers.json",
+  "boot_timeout": 120,
+  "check_wait": 60,
+  "prepare": "bash /scenario/prepare.sh",
+  "prepare_timeout": 120
+}

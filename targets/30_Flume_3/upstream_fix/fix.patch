@@ -1,0 +1,28 @@
+diff --git a/flume-ng-core/src/main/java/org/apache/flume/source/NetcatSource.java b/flume-ng-core/src/main/java/org/apache/flume/source/NetcatSource.java
+index 9513902966..67e7e481e9 100644
+--- a/flume-ng-core/src/main/java/org/apache/flume/source/NetcatSource.java
++++ b/flume-ng-core/src/main/java/org/apache/flume/source/NetcatSource.java
+@@ -156,9 +156,6 @@ public void start() {
+ 
+     counterGroup.incrementAndGet("open.attempts");
+ 
+-    handlerService = Executors.newCachedThreadPool(new ThreadFactoryBuilder()
+-        .setNameFormat("netcat-handler-%d").build());
+-
+     try {
+       SocketAddress bindPoint = new InetSocketAddress(hostName, port);
+ 
+@@ -170,9 +167,13 @@ public void start() {
+     } catch (IOException e) {
+       counterGroup.incrementAndGet("open.errors");
+       logger.error("Unable to bind to socket. Exception follows.", e);
++      stop();
+       throw new FlumeException(e);
+     }
+ 
++    handlerService = Executors.newCachedThreadPool(new ThreadFactoryBuilder()
++        .setNameFormat("netcat-handler-%d").build());
++
+     AcceptHandler acceptRunnable = new AcceptHandler(maxLineLength);
+     acceptThreadShouldStop.set(false);
+     acceptRunnable.counterGroup = counterGroup;

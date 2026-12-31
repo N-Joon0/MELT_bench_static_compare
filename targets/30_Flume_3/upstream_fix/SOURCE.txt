@@ -1,0 +1,13 @@
+30_Flume_3 upstream-fix oracle (socket exhaustion track, MELT_bench/docs/S15_socket_exhaustion.md)
+
+Fix: FLUME-2905 "NetcatSource - Socket not closed when an exception is encountered during start() leading to file descriptor leaks" (Siddharth Ahuja, review r/60357,
+JIRA fix version 1.8.0, affects 1.6.0). Commit 5e9cfef2b26f1960601d08d571e4c85c269503af (trunk, 2017-06-30, "FLUME-2905. Fix NetcatSource file descriptor leak if
+startup fails"), first release 1.8.0 (tag release-1.8.0). Change in NetcatSource.start(): `stop();` before `throw new FlumeException(e)` in the bind catch (closes the
+ServerSocketChannel), and the netcat-handler thread pool is created after the bind instead of before it.
+fix_full_with_test.patch = the whole commit (https://github.com/apache/flume/commit/5e9cfef2b26f1960601d08d571e4c85c269503af.patch, downloaded 2026-12-27, download
+pre-approved for the socket track; sha256 20595358b9485576636f56b7f884b47a561353703c757a6744e61fba94abf21e); fix.patch = its main-code part only (NetcatSource.java;
+the TestNetcatSource.java hunk is dropped).
+
+SC (MELT_bench_static_compare): fix.patch is copied unchanged from the MELT_bench socket scenario (MELT_socket clone fd2aec6, scenarios/30_Flume_3/upstream_fix). `sc.py oracle 30_Flume_3`
+applies it to the pristine source of the bug version (src/30_Flume_3), compiles the changed files with sc_build.py (javac --release of the shipped classes) and swaps the classes
+into the run tree (/work), then sends the leak trigger budget_triggers times (results/30_Flume_3/reference.json). The class copies and swap instructions of MELT_bench are not used here.

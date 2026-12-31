@@ -1,0 +1,5 @@
+{"_comment": "30_Flume_3 (FLUME-2905): periodic leak. prepare.sh creates the issue's condition once (a separate process holds NT=10 ports, a config reload adds NT netcat sources on them); LifecycleSupervisor then retries start() of every such source every 3 s and every failed start leaks one ServerSocketChannel. One trigger = wait for one retry round (NT more 'Unable to bind to socket' lines in this boot's flume log, about 3 s) = NT leak events; no client call reaches the leak. Scenario design choice: NT=10 (each source its own busy port, same leak line), as the 10-file multitail of 20_Flume_2; NT=1 (survey) is 1 fd per 3 s, about 45 min to 1024.",
+ "triggers": [
+  {"id": "leak_bind_retry_round", "group": "leak", "adapter": "exec", "timeout_s": 30, "events_per_trigger": 10,
+   "spec": {"ok_exit": [0], "cmd": ["bash", "/scenario/trigger.sh"]}}
+]}

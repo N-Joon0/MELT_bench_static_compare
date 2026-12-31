@@ -1,0 +1,30 @@
+{
+  "num": 30,
+  "name": "30_Flume_3",
+  "issue": "FLUME-2905",
+  "jdk": "11",
+  "resource_class": "socket",
+  "melt_bench_commit": "fd2aec6 (MELT_socket clone of MELT_bench, branch socket-exp)",
+  "dist": {
+    "url": "https://archive.apache.org/dist/flume/1.7.0/apache-flume-1.7.0-bin.tar.gz",
+    "dir": "apache-flume-1.7.0-bin",
+    "alg": "sha1",
+    "sha": "845f69165d09538330c7a67b15dc4325958b1efc"
+  },
+  "source": {
+    "url": "https://archive.apache.org/dist/flume/1.7.0/apache-flume-1.7.0-src.tar.gz",
+    "checksum_alg": "sha1",
+    "checksum_url_suffix": ".sha1"
+  },
+  "leak_files": [
+    "flume-ng-core/src/main/java/org/apache/flume/source/NetcatSource.java"
+  ],
+  "leak_fd_kind": "socket",
+  "run": {
+    "sessions": 1,
+    "max_triggers": 200,
+    "fd_limit": 1024,
+    "measure_cmdline_contains": null
+  },
+  "upstream_source_page": "https://github.com/apache/flume/tree/release-1.7.0 (source archive apache-flume-1.7.0-src.tar.gz, published sha1)"
+}
