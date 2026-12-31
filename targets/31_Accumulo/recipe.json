@@ -1,0 +1,35 @@
+{
+  "num": 31,
+  "name": "31_Accumulo",
+  "issue": "ACCUMULO-4317",
+  "jdk": "11",
+  "resource_class": "socket",
+  "melt_bench_commit": "fd2aec6 (MELT_socket clone of MELT_bench, branch socket-exp)",
+  "dist": {
+    "url": "https://archive.apache.org/dist/accumulo/1.7.2/accumulo-1.7.2-bin.tar.gz",
+    "dir": "accumulo-1.7.2",
+    "alg": "sha1",
+    "sha": "bda7eb361b361b15756680215da12fa89f1da226"
+  },
+  "source": {
+    "url": "https://archive.apache.org/dist/accumulo/1.7.2/accumulo-1.7.2-src.tar.gz"
+  },
+  "leak_files": [
+    "core/src/main/java/org/apache/accumulo/core/rpc/TTimeoutTransport.java",
+    "core/src/main/java/org/apache/accumulo/core/rpc/ThriftUtil.java"
+  ],
+  "leak_fd_kind": "socket",
+  "run": {
+    "sessions": 1,
+    "max_triggers": 100,
+    "fd_limit": 1024,
+    "measure_cmdline_contains": null
+  },
+  "compile_classpath_dirs": [
+    "hadoop-2.10.2/share/hadoop/common",
+    "hadoop-2.10.2/share/hadoop/common/lib",
+    "hadoop-2.10.2/share/hadoop/hdfs",
+    "zookeeper-3.4.14"
+  ],
+  "upstream_source_page": "https://github.com/apache/accumulo/tree/rel/1.7.2 (source archive accumulo-1.7.2-src.tar.gz; 1.7.2 publishes sha1/md5 only in SHA1SUM/MD5SUM files, not as <archive>.sha512, so the recipe pins the dist sha1 and the source has no checksum_alg: sha1 f75987a8fc0cb69528d4f48b74922b0012a4567e of the local copy equals the published value, and fetch pins its sha256)"
+}

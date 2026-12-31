@@ -1,0 +1,21 @@
+{
+ "_comment": "31_Accumulo (ACCUMULO-4317, Accumulo 1.7.2): periodic leak, no client call reaches it. boot.sh registers NT=10 tablet servers under ts1.local .. ts10.local (aliases in the container's /etc/hosts); prepare.sh removes the aliases once (the issue's condition: tablet server names in ZooKeeper that the Master cannot resolve). From then on every Master call to a tsK fails in TTimeoutTransport.create with UnknownHostException and leaks one SocketChannel: the status round (every 10 s, one per live tsK, plus a failed halt per tsK every 4th round) and, when a metadata tablet was re-assigned to an unresolvable tsK, the Metadata Tablets watcher's assignment retry (about 1 per s). One trigger = wait for the end of the next status round ('Finished gathering information' in this boot's Master debug log) that had failed transports to tsK (trigger.sh): about 9-12 leak events per trigger (9 live tsK after the one holding a metadata tablet is halted), up to about 20 while the assignment retry runs. Onset in seconds is the stable measure. Scenario design choice: NT=10 (the survey had 5). Two regimes, decided per boot by where the Master re-assigns the metadata tablet of the halted tsK (home: no retry loop; another unresolvable tsK: assignment retry about 1 per s): manual probe 2026-12-27 with the retry running the whole time: about 1.8-2 fds per s, Master 170 -> 1024 (EMFILE) 436 s after the aliases were removed; tuned_leak smoke_full 2026-12-27 (33 retry lines only): 1.29 fds per s, about 11.5 fds per trigger, EMFILE (JDK note) at 644.8 s, 73 triggers started. Count of 'Error processing table state for store Metadata Tablets' lines in the Master log tells the regime of a run.",
+ "triggers": [
+  {
+   "id": "leak_unresolvable_tserver_round",
+   "group": "leak",
+   "adapter": "exec",
+   "timeout_s": 60,
+   "events_per_trigger": 10,
+   "spec": {
+    "ok_exit": [
+     0
+    ],
+    "cmd": [
+     "bash",
+     "/scenario/trigger.sh"
+    ]
+   }
+  }
+ ]
+}

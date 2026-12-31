@@ -1,0 +1,18 @@
+31_Accumulo upstream-fix oracle (socket exhaustion track, MELT_bench/docs/S15_socket_exhaustion.md)
+
+Fix: ACCUMULO-4317 "Accumulo client causes 'too many files open' due to infinite loop" (patch by Michiel Vanderlee, committed by Josh Elser): commit
+561f1893b9f239457e16c046702d8ba9df1474e2 "ACCUMULO-4317 Ensure the socket is closed on failure to set up a Thrift client" on branch 1.6 (2016-06-20), merged into 1.7 by
+f81a22ecb05e079eeb558705fd95740c9253c79e "Merge branch '1.6' into 1.7" (same day). First releases: 1.6.6, 1.7.3, 1.8.0 (JIRA fix versions); 1.7.2 is the last 1.7 release
+without it. TTimeoutTransport.create(SocketAddress, long) wraps open/connect/stream setup in try and closes the socket in catch (IOException) before rethrowing; the same
+pattern in ThriftUtil.createClient(SSLSocketFactory, ...) (SSL path, not used by the scenario). The follow-up commit 7bd9c0882 ("Refactor TTimeoutTransport to be able to
+better test it") is master-only (2.0) and not part of the oracle.
+
+Files:
+  fix_upstream_1.6_branch.patch = https://github.com/apache/accumulo/commit/561f1893b9f239457e16c046702d8ba9df1474e2.patch (2 main files under core/.../core/util/, no test).
+  fix.patch = the same two hunks on the 1.7.2 sources (the classes moved to core/.../core/rpc/ in 1.7, ACCUMULO-3394): paths core/util -> core/rpc, ThriftUtil hunk at
+              offset +97 lines; nothing else changed. Applied to accumulo-1.7.2-src.tar.gz (sha1 f75987a8fc0cb69528d4f48b74922b0012a4567e, survey work dir R06-19/dl).
+              Patched TTimeoutTransport.java is identical to rel/1.7.3; patched ThriftUtil.java differs from rel/1.7.3 only by an unrelated diamond (`new HashMap<>()`).
+
+SC (MELT_bench_static_compare): fix.patch is copied unchanged from the MELT_bench socket scenario (MELT_socket clone fd2aec6, scenarios/31_Accumulo/upstream_fix). `sc.py oracle 31_Accumulo`
+applies it to the pristine source of the bug version (src/31_Accumulo), compiles the changed files with sc_build.py (javac --release of the shipped classes) and swaps the classes
+into the run tree (/work), then sends the leak trigger budget_triggers times (results/31_Accumulo/reference.json). The class copies and swap instructions of MELT_bench are not used here.

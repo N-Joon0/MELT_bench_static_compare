@@ -1,0 +1,10 @@
+{
+  "num": 31,
+  "name": "31_Accumulo",
+  "lead_id": "R06-19",
+  "project": "Apache Accumulo (ServerClient, used by master and tablet servers)",
+  "batch": 1,
+  "jdk": "11",
+  "resource_class_final": "socket",
+  "gc_reclaim": "불가"
+}

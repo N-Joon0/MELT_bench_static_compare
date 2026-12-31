@@ -1,0 +1,19 @@
+{
+  "name": "31_Accumulo",
+  "issue_id": "ACCUMULO-4317 (Accumulo 1.7.2 TTimeoutTransport.create: the SocketChannel opened first is not closed when connect() throws, e.g. UnknownHostException for a tablet server host name stored in ZooKeeper that the Master cannot resolve; the Master's status loop retries every round; fixed 1.6.6 / 1.7.3 / 1.8.0)",
+  "port": 9999,
+  "health": {
+    "kind": "tcp",
+    "port": 9999
+  },
+  "boot_script": "boot.sh",
+  "process_match": [
+    "org.apache.accumulo.start.Main master"
+  ],
+  "triggers_file": "triggers.json",
+  "prepare": "bash /scenario/prepare.sh",
+  "prepare_timeout": 300,
+  "boot_timeout": 300,
+  "check_wait": 90,
+  "_sc_note": "process_match: MELT_bench uses the regex 'start\\.Main master'; SC matches substrings, so the same JVM (the Master) is named by the plain string 'org.apache.accumulo.start.Main master' (2026-12-31)."
+}
