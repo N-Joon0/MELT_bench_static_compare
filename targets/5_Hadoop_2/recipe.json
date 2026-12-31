@@ -1,0 +1,28 @@
+{
+  "num": 5,
+  "name": "5_Hadoop_2",
+  "issue": "HDFS-13039",
+  "jdk": "11",
+  "resource_class": "socket",
+  "melt_bench_commit": "fd2aec6 (MELT_socket clone of MELT_bench, branch socket-exp)",
+  "dist": {
+    "url": "https://archive.apache.org/dist/hadoop/common/hadoop-3.0.0/hadoop-3.0.0.tar.gz",
+    "dir": "hadoop-3.0.0",
+    "alg": "sha512",
+    "sha": "11b5b7a3927050861d895d9b3e27e926d7e8a6109622ffb5ed6e8b2c27721f966001d9ee8334d9c5e15533199fca1b550fa4061a0d746ae07f871bdd9db01b96"
+  },
+  "source": {
+    "url": "https://archive.apache.org/dist/hadoop/common/hadoop-3.0.0/hadoop-3.0.0-src.tar.gz"
+  },
+  "leak_files": [
+    "hadoop-hdfs-project/hadoop-hdfs/src/main/java/org/apache/hadoop/hdfs/server/datanode/erasurecode/StripedBlockReader.java"
+  ],
+  "leak_fd_kind": "socket",
+  "run": {
+    "sessions": 1,
+    "max_triggers": 120,
+    "fd_limit": 1024,
+    "measure_cmdline_contains": null
+  },
+  "upstream_source_page": "https://github.com/apache/hadoop/tree/rel/release-3.0.0 (source archive hadoop-3.0.0-src.tar.gz; 3.0.0 publishes its digests only in hadoop-3.0.0-src.tar.gz.mds, no .sha512 file, so the recipe has no checksum_alg; sha512 6062aed30eccfa6c5429d59d7978c4a0ef0c662af551376079fdbf5e9c19fde859d46943d5f6b69bcb481245cdedf1ae74c93107b504cb04b3be8992d8c31e66 of the local copy equals the .mds value, and fetch pins its sha256)"
+}

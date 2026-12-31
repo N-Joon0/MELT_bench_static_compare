@@ -1,0 +1,13 @@
+{
+  "name": "5_Hadoop_2",
+  "issue_id": "HDFS-13039 (Hadoop 3.0.0 DataNode erasure-coding reconstruction: StripedBlockReader.createBlockReader leaks the connected Peer when the source DataNode answers with an error; lead R01-21)",
+  "port": 50014,
+  "health": {"kind": "tcp", "port": 50014},
+  "boot_script": "boot.sh",
+  "process_match": ["melt.node=dn4"],
+  "triggers_file": "triggers.json",
+  "prepare": "bash /scenario/prepare.sh",
+  "prepare_timeout": 300,
+  "boot_timeout": 420,
+  "check_wait": 90
+}

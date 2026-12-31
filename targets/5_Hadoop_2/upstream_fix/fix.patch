@@ -1,0 +1,37 @@
+commit d33050b8cd30bae1afa3513d3dd2025abf361945
+Author: Lei Xu <lei@apache.org>
+Date:   Fri Jan 19 16:40:58 2018 -0800
+
+    HDFS-13039. StripedBlockReader.createBlockReader leaks socket on IOException. (Lei (Eddy) Xu)
+    
+    (cherry picked from commit 2ed9d61aadaffbf56ae0ed124520edab97646b49)
+
+diff --git a/hadoop-hdfs-project/hadoop-hdfs/src/main/java/org/apache/hadoop/hdfs/server/datanode/erasurecode/StripedBlockReader.java b/hadoop-hdfs-project/hadoop-hdfs/src/main/java/org/apache/hadoop/hdfs/server/datanode/erasurecode/StripedBlockReader.java
+index 39ef67e7fe0..5e77de54d59 100644
+--- a/hadoop-hdfs-project/hadoop-hdfs/src/main/java/org/apache/hadoop/hdfs/server/datanode/erasurecode/StripedBlockReader.java
++++ b/hadoop-hdfs-project/hadoop-hdfs/src/main/java/org/apache/hadoop/hdfs/server/datanode/erasurecode/StripedBlockReader.java
+@@ -105,6 +105,7 @@ private BlockReader createBlockReader(long offsetInBlock) {
+     if (offsetInBlock >= block.getNumBytes()) {
+       return null;
+     }
++    Peer peer = null;
+     try {
+       InetSocketAddress dnAddr =
+           stripedReader.getSocketAddress4Transfer(source);
+@@ -120,7 +121,7 @@ private BlockReader createBlockReader(long offsetInBlock) {
+          *
+          * TODO: add proper tracer
+          */
+-      Peer peer = newConnectedPeer(block, dnAddr, blockToken, source);
++      peer = newConnectedPeer(block, dnAddr, blockToken, source);
+       if (peer.isLocal()) {
+         this.isLocal = true;
+       }
+@@ -131,6 +132,7 @@ private BlockReader createBlockReader(long offsetInBlock) {
+     } catch (IOException e) {
+       LOG.info("Exception while creating remote block reader, datanode {}",
+           source, e);
++      IOUtils.closeStream(peer);
+       return null;
+     }
+   }

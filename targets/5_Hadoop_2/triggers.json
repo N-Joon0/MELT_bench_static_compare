@@ -1,0 +1,5 @@
+{"_comment": "5_Hadoop_2 (HDFS-13039): NameNode-driven leak. boot.sh writes 800 erasure-coded files (XOR-2-1-1024k, one block group each) on DataNodes 1-3 only; prepare.sh sets the fault once (DataNode 2's block data files replaced by directories, DataNode 1 killed), so the NameNode sends the reconstruction of every group to DataNode 4 (about 2 per second, again after the shipped 300 s pending timeout) and each failed source read on DataNode 2 leaks one connected peer in StripedBlockReader.createBlockReader. One trigger = wait for K=10 more 'Exception while creating remote block reader' lines in this boot's DataNode 4 log (= 10 leak events, about 5 s); no client call reaches the leak. The trigger is a clock: never run this target with --sessions > 1.",
+ "triggers": [
+  {"id": "leak_ec_reconstruction_reads", "group": "leak", "adapter": "exec", "timeout_s": 450, "events_per_trigger": 10,
+   "spec": {"ok_exit": [0], "cmd": ["bash", "/scenario/trigger.sh"]}}
+]}
