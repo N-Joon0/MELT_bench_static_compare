@@ -1,0 +1,10 @@
+79_Hadoop_16 upstream-fix oracle (socket exhaustion track, MELT_bench/docs/S15_socket_exhaustion.md)
+
+Fix: YARN-9714 "ZooKeeper connection in ZKRMStateStore leaks after RM transitioned to standby" (Tao Yang). branch-3.2 commit 2fc4123fe07 (first tag rel/release-3.2.1;
+trunk 5b557de721f, in 3.3.0). One line in ZKRMStateStore.closeInternal: `if (!HAUtil.isHAEnabled(getConfig()))` becomes `if (resourceManager.getZKManager() == null)`.
+fix.patch = `git show 2fc4123fe07 -- '*/main/*'`, fix_full_with_test.patch = whole commit, from the local blob:none clone MELT_bench_JLeaks/pilot/repos/apache__hadoop
+(lazy fetch pre-approved by the user 2026-12-27).
+
+SC (MELT_bench_static_compare): fix.patch is copied unchanged from the MELT_bench socket scenario (MELT_socket clone fd2aec6, scenarios/79_Hadoop_16/upstream_fix). `sc.py oracle 79_Hadoop_16`
+applies it to the pristine source of the bug version (src/79_Hadoop_16), compiles the changed files with sc_build.py (javac --release of the shipped classes) and swaps the classes
+into the run tree (/work), then sends the leak trigger budget_triggers times (results/79_Hadoop_16/reference.json). The class copies and swap instructions of MELT_bench are not used here.

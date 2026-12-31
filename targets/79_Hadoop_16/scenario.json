@@ -1,0 +1,11 @@
+{
+  "name": "79_Hadoop_16",
+  "issue_id": "YARN-9714 (Hadoop 3.2.0 ResourceManager, HA on, fixed 3.3.0)",
+  "port": 8033,
+  "health": {"kind": "tcp", "port": 8033},
+  "boot_script": "boot.sh",
+  "process_match": ["resourcemanager.ResourceManager"],
+  "triggers_file": "triggers.json",
+  "boot_timeout": 180,
+  "check_wait": 60
+}

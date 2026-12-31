@@ -1,0 +1,36 @@
+{
+  "num": 79,
+  "name": "79_Hadoop_16",
+  "issue": "YARN-9714",
+  "jdk": "11",
+  "resource_class": "socket",
+  "melt_bench_commit": "fd2aec6 (MELT_socket clone of MELT_bench, branch socket-exp)",
+  "dist": {
+    "url": "https://archive.apache.org/dist/hadoop/common/hadoop-3.2.0/hadoop-3.2.0.tar.gz",
+    "dir": "hadoop-3.2.0",
+    "alg": "sha512",
+    "sha": "79676a7dadbc4740cb2ff4ae7af75f5b0a45b4748f217f4179ab64827b840eef58c63b9132260c5682cb28b6d12a27d4a4d09a15173aca158fb1fc3cdb0b1609"
+  },
+  "source": {
+    "url": "https://archive.apache.org/dist/hadoop/common/hadoop-3.2.0/hadoop-3.2.0-src.tar.gz"
+  },
+  "leak_files": [
+    "hadoop-yarn-project/hadoop-yarn/hadoop-yarn-server/hadoop-yarn-server-resourcemanager/src/main/java/org/apache/hadoop/yarn/server/resourcemanager/recovery/ZKRMStateStore.java"
+  ],
+  "swap_dirs": [
+    "hadoop-3.2.0/share/hadoop/common",
+    "hadoop-3.2.0/share/hadoop/hdfs",
+    "hadoop-3.2.0/share/hadoop/mapreduce",
+    "hadoop-3.2.0/share/hadoop/tools",
+    "hadoop-3.2.0/share/hadoop/yarn"
+  ],
+  "_swap_dirs_note": "Every share/hadoop dir except client/: the shaded client jars (hadoop-client-api, hadoop-client-minicluster) hold relocated copies of ZKCuratorManager (org.apache.hadoop.shaded.org.apache.zookeeper...), and sorted first on the javac class path they made the rebuild of ZKRMStateStore fail with 37 type errors (2026-12-31). The ResourceManager does not load share/hadoop/client, so its jars are neither compiled against nor swapped into.",
+  "leak_fd_kind": "socket",
+  "run": {
+    "sessions": 1,
+    "max_triggers": 350,
+    "fd_limit": 1024,
+    "measure_cmdline_contains": null
+  },
+  "upstream_source_page": "https://github.com/apache/hadoop/tree/rel/release-3.2.0 (source archive hadoop-3.2.0-src.tar.gz; archive.apache.org has no <archive>.sha512 file for it, so the recipe has no checksum_alg: sha512 841dc4a95df908a9dabd9fa800c6d256376e898e5663d57488f178cd44cce7a8e14a92accc72bf31ccf39e694ccba8bdeb5674fc1044c82eeee482beff2573ff of the local copy equals the value the survey recorded (MELT_bench targets.json), and fetch pins its sha256)"
+}

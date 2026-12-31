@@ -1,0 +1,19 @@
+commit 2fc4123fe073ad48310bbe323206ab31d11de7ae
+Author: Rohith Sharma K S <rohithsharmaks@apache.org>
+Date:   Fri Aug 30 10:35:09 2019 +0530
+
+    YARN-9714. ZooKeeper connection in ZKRMStateStore leaks after RM transitioned to standby. Contributed by Tao Yang.
+
+diff --git a/hadoop-yarn-project/hadoop-yarn/hadoop-yarn-server/hadoop-yarn-server-resourcemanager/src/main/java/org/apache/hadoop/yarn/server/resourcemanager/recovery/ZKRMStateStore.java b/hadoop-yarn-project/hadoop-yarn/hadoop-yarn-server/hadoop-yarn-server-resourcemanager/src/main/java/org/apache/hadoop/yarn/server/resourcemanager/recovery/ZKRMStateStore.java
+index bd76a8c434b..fb287fb6f3b 100644
+--- a/hadoop-yarn-project/hadoop-yarn/hadoop-yarn-server/hadoop-yarn-server-resourcemanager/src/main/java/org/apache/hadoop/yarn/server/resourcemanager/recovery/ZKRMStateStore.java
++++ b/hadoop-yarn-project/hadoop-yarn/hadoop-yarn-server/hadoop-yarn-server-resourcemanager/src/main/java/org/apache/hadoop/yarn/server/resourcemanager/recovery/ZKRMStateStore.java
+@@ -443,7 +443,7 @@ protected synchronized void closeInternal() throws Exception {
+       verifyActiveStatusThread.join(1000);
+     }
+ 
+-    if (!HAUtil.isHAEnabled(getConfig())) {
++    if (resourceManager.getZKManager() == null) {
+       CuratorFramework curatorFramework = zkManager.getCurator();
+       IOUtils.closeStream(curatorFramework);
+     }

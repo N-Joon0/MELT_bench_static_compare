@@ -1,0 +1,5 @@
+{"_comment": "79_Hadoop_16 (YARN-9714, RM HA on): one trigger = `yarn rmadmin -transitionToActive --forceactive rm1`, 2 s, `yarn rmadmin -transitionToStandby rm1` (one RMActiveServices init/start/stop cycle; the stop leaves the ZooKeeper connection of ZKRMStateStore open). The CLI runs from the pristine tree inside the target container. RM state is global: concurrent sessions would break each other's transition, so this target must run with ONE session.",
+ "triggers": [
+  {"id": "leak_ha_transition", "group": "leak", "adapter": "exec", "timeout_s": 90, "events_per_trigger": 1,
+   "spec": {"cmd": ["bash", "-c", "export JAVA_HOME=/usr/lib/jvm/java-11-openjdk-amd64 HADOOP_HOME=/work/hadoop-3.2.0 HADOOP_CONF_DIR=/work/hadoop-3.2.0/etc/hadoop JAVA_TOOL_OPTIONS=-XX:ActiveProcessorCount=4 HADOOP_ROOT_LOGGER=WARN,console; cd /work/run && /work/hadoop-3.2.0/bin/yarn rmadmin -transitionToActive --forceactive rm1 && sleep 2 && /work/hadoop-3.2.0/bin/yarn rmadmin -transitionToStandby rm1"]}}
+]}

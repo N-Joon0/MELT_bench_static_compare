@@ -1,0 +1,10 @@
+{
+  "num": 79,
+  "name": "79_Hadoop_16",
+  "lead_id": "R16-07",
+  "project": "Apache Hadoop YARN (ResourceManager, ZKRMStateStore)",
+  "batch": 1,
+  "jdk": "11",
+  "resource_class_final": "socket",
+  "gc_reclaim": "불가"
+}

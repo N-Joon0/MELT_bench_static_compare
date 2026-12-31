@@ -1,0 +1,13 @@
+<?xml version="1.0"?>
+<configuration>
+  <property><name>yarn.resourcemanager.ha.enabled</name><value>true</value></property>
+  <property><name>yarn.resourcemanager.ha.rm-ids</name><value>rm1,rm2</value></property>
+  <property><name>yarn.resourcemanager.ha.id</name><value>rm1</value></property>
+  <property><name>yarn.resourcemanager.hostname.rm1</name><value>127.0.0.1</value></property>
+  <property><name>yarn.resourcemanager.hostname.rm2</name><value>127.0.0.2</value></property>
+  <property><name>yarn.resourcemanager.ha.automatic-failover.enabled</name><value>false</value></property>
+  <property><name>yarn.resourcemanager.recovery.enabled</name><value>true</value></property>
+  <property><name>yarn.resourcemanager.store.class</name><value>org.apache.hadoop.yarn.server.resourcemanager.recovery.ZKRMStateStore</value></property>
+  <property><name>yarn.resourcemanager.zk-address</name><value>127.0.0.1:2181</value></property>
+  <property><name>yarn.resourcemanager.cluster-id</name><value>cluster1</value></property>
+</configuration>
