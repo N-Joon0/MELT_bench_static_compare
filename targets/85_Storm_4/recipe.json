@@ -32,5 +32,16 @@
   "compile_classpath_dirs": [
     "apache-storm-1.2.4/lib"
   ],
-  "upstream_source_page": "https://github.com/apache/storm/tree/v1.2.4"
+  "upstream_source_page": "https://github.com/apache/storm/tree/v1.2.4",
+  "arodnap": {
+    "jdk": "17",
+    "module_build": {
+      "fetch_jars": [
+        {
+          "url": "https://packages.confluent.io/maven/io/confluent/kafka-schema-registry-client/1.0/kafka-schema-registry-client-1.0.jar",
+          "sha1": "db216a7fa7cebe75e4f6384828840658b641f1b6"
+        }
+      ]
+    }
+  }
 }

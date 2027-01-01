@@ -26,5 +26,16 @@
     "fd_limit": 1024,
     "measure_cmdline_contains": null
   },
-  "upstream_source_page": "https://github.com/apache/hadoop/tree/rel/release-3.2.1 (source archive hadoop-3.2.1-src.tar.gz, published sha512)"
+  "upstream_source_page": "https://github.com/apache/hadoop/tree/rel/release-3.2.1 (source archive hadoop-3.2.1-src.tar.gz, published sha512)",
+  "arodnap": {
+    "jdk": "17",
+    "module_build": {
+      "cp_back": [
+        "lib_dist/hadoop-client-api-*.jar",
+        "lib_dist/hadoop-client-runtime-*.jar",
+        "lib_dist/hadoop-client-minicluster-*.jar"
+      ],
+      "release": 8
+    }
+  }
 }

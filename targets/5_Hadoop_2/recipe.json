@@ -24,5 +24,21 @@
     "fd_limit": 1024,
     "measure_cmdline_contains": null
   },
-  "upstream_source_page": "https://github.com/apache/hadoop/tree/rel/release-3.0.0 (source archive hadoop-3.0.0-src.tar.gz; 3.0.0 publishes its digests only in hadoop-3.0.0-src.tar.gz.mds, no .sha512 file, so the recipe has no checksum_alg; sha512 6062aed30eccfa6c5429d59d7978c4a0ef0c662af551376079fdbf5e9c19fde859d46943d5f6b69bcb481245cdedf1ae74c93107b504cb04b3be8992d8c31e66 of the local copy equals the .mds value, and fetch pins its sha256)"
+  "upstream_source_page": "https://github.com/apache/hadoop/tree/rel/release-3.0.0 (source archive hadoop-3.0.0-src.tar.gz; 3.0.0 publishes its digests only in hadoop-3.0.0-src.tar.gz.mds, no .sha512 file, so the recipe has no checksum_alg; sha512 6062aed30eccfa6c5429d59d7978c4a0ef0c662af551376079fdbf5e9c19fde859d46943d5f6b69bcb481245cdedf1ae74c93107b504cb04b3be8992d8c31e66 of the local copy equals the .mds value, and fetch pins its sha256)",
+  "arodnap": {
+    "jdk": "17",
+    "module_build": {
+      "fetch_jars": [
+        {
+          "maven": "com.google.code.findbugs:annotations:3.0.1",
+          "sha1": "fc019a2216218990d64dfe756e7aa20f0069dea2"
+        }
+      ],
+      "cp_back": [
+        "lib_dist/hadoop-client-api-*.jar",
+        "lib_dist/hadoop-client-runtime-*.jar",
+        "lib_dist/hadoop-client-minicluster-*.jar"
+      ]
+    }
+  }
 }

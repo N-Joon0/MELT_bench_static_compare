@@ -31,5 +31,16 @@
     "hadoop-2.10.2/share/hadoop/hdfs",
     "zookeeper-3.4.14"
   ],
-  "upstream_source_page": "https://github.com/apache/accumulo/tree/rel/1.7.2 (source archive accumulo-1.7.2-src.tar.gz; 1.7.2 publishes sha1/md5 only in SHA1SUM/MD5SUM files, not as <archive>.sha512, so the recipe pins the dist sha1 and the source has no checksum_alg: sha1 f75987a8fc0cb69528d4f48b74922b0012a4567e of the local copy equals the published value, and fetch pins its sha256)"
+  "upstream_source_page": "https://github.com/apache/accumulo/tree/rel/1.7.2 (source archive accumulo-1.7.2-src.tar.gz; 1.7.2 publishes sha1/md5 only in SHA1SUM/MD5SUM files, not as <archive>.sha512, so the recipe pins the dist sha1 and the source has no checksum_alg: sha1 f75987a8fc0cb69528d4f48b74922b0012a4567e of the local copy equals the published value, and fetch pins its sha256)",
+  "arodnap": {
+    "jdk": "17",
+    "module_build": {
+      "fetch_jars": [
+        {
+          "maven": "com.google.auto.service:auto-service:1.0-rc2",
+          "sha1": "51033a5b8fcf7039159e35b6878f106ccd5fb35f"
+        }
+      ]
+    }
+  }
 }

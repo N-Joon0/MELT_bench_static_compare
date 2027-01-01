@@ -32,5 +32,21 @@
     "fd_limit": 1024,
     "measure_cmdline_contains": null
   },
-  "upstream_source_page": "https://github.com/apache/hadoop/tree/rel/release-3.2.0 (source archive hadoop-3.2.0-src.tar.gz; archive.apache.org has no <archive>.sha512 file for it, so the recipe has no checksum_alg: sha512 841dc4a95df908a9dabd9fa800c6d256376e898e5663d57488f178cd44cce7a8e14a92accc72bf31ccf39e694ccba8bdeb5674fc1044c82eeee482beff2573ff of the local copy equals the value the survey recorded (MELT_bench targets.json), and fetch pins its sha256)"
+  "upstream_source_page": "https://github.com/apache/hadoop/tree/rel/release-3.2.0 (source archive hadoop-3.2.0-src.tar.gz; archive.apache.org has no <archive>.sha512 file for it, so the recipe has no checksum_alg: sha512 841dc4a95df908a9dabd9fa800c6d256376e898e5663d57488f178cd44cce7a8e14a92accc72bf31ccf39e694ccba8bdeb5674fc1044c82eeee482beff2573ff of the local copy equals the value the survey recorded (MELT_bench targets.json), and fetch pins its sha256)",
+  "arodnap": {
+    "jdk": "17",
+    "module_build": {
+      "fetch_jars": [
+        {
+          "maven": "com.google.code.findbugs:annotations:3.0.1",
+          "sha1": "fc019a2216218990d64dfe756e7aa20f0069dea2"
+        }
+      ],
+      "cp_back": [
+        "lib_dist/hadoop-client-api-*.jar",
+        "lib_dist/hadoop-client-runtime-*.jar",
+        "lib_dist/hadoop-client-minicluster-*.jar"
+      ]
+    }
+  }
 }

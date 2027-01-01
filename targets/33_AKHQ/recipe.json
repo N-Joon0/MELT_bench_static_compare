@@ -27,5 +27,19 @@
     "measure_cmdline_contains": null
   },
   "flat_jar": true,
-  "upstream_source_page": "https://github.com/tchiotludo/akhq/tree/0.5.1 (GitHub tag archive, no published checksum: sha256 e38724909e16145982e7e38ea9bfa1e7eb1cbea47a4597892c65fe3a0953ed5e, downloaded 2027-01-01)"
+  "upstream_source_page": "https://github.com/tchiotludo/akhq/tree/0.5.1 (GitHub tag archive, no published checksum: sha256 e38724909e16145982e7e38ea9bfa1e7eb1cbea47a4597892c65fe3a0953ed5e, downloaded 2027-01-01)",
+  "arodnap": {
+    "jdk": "17",
+    "module_build": {
+      "fetch_jars": [
+        {
+          "maven": "org.projectlombok:lombok:1.18.28",
+          "sha1": "a2ff5da8bcd8b1b26f36b806ced63213362c6dcc"
+        }
+      ],
+      "processor_path": [
+        "lib_extra/lombok-*.jar"
+      ]
+    }
+  }
 }

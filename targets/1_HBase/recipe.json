@@ -32,5 +32,32 @@
       "1-HBase-base:127.0.0.1"
     ]
   },
-  "upstream_source_page": "https://github.com/apache/hbase/tree/rel/2.4.0 (source archive hbase-2.4.0-src.tar.gz, published sha512)"
+  "upstream_source_page": "https://github.com/apache/hbase/tree/rel/2.4.0 (source archive hbase-2.4.0-src.tar.gz, published sha512)",
+  "arodnap": {
+    "jdk": "17",
+    "module_build": {
+      "fetch_jars": [
+        {
+          "maven": "com.google.code.findbugs:annotations:3.0.1",
+          "sha1": "fc019a2216218990d64dfe756e7aa20f0069dea2"
+        }
+      ],
+      "cp_front": [
+        "lib_dist/hbase-[!s]*-2.4.0.jar",
+        "lib_dist/hbase-server-2.4.0.jar"
+      ],
+      "cp_back": [
+        "lib_dist/hbase-shaded-client-*.jar",
+        "lib_dist/hbase-shaded-mapreduce-*.jar",
+        "lib_dist/hbase-*-1.4.8.jar",
+        "lib_dist/hadoop-client-api-*.jar",
+        "lib_dist/hadoop-client-runtime-*.jar",
+        "lib_dist/hadoop-client-minicluster-*.jar"
+      ],
+      "javac_args": [
+        "-sourcepath",
+        "hbase-server/src/main/java"
+      ]
+    }
+  }
 }

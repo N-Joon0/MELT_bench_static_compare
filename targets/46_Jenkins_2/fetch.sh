@@ -2,8 +2,8 @@
 # Runs after sc.py fetch has copied jenkins.war (Jenkins 2.541.3, war-stable) into /pristine and extracted the MCP Java SDK 2.0.1 source into /src. Port of the MELT_bench fetch.sh, same files and checksums.
 # Builds the host server directory /pristine/jenkins: jenkins.war, winstone.jar (from the war; boot.sh starts winstone.Launcher from it) and jhome_template/plugins/*.hpi = the mcp-server plugin
 # 0.217 (the target) and its 5 non-optional dependency plugins (update center, sha256). The leak classes are in WEB-INF/lib/mcp-core-2.0.1.jar of mcp-server.hpi (recipe nested_wars).
-# SC only: /pristine/compile_libs = compile class path of the swap (recipe compile_classpath_dirs), never run: slf4j-api from the war (the plugin gets it from the Jenkins core) and winstone.jar
-# (jakarta.servlet).
+# SC only: /pristine/compile_libs = compile class path of the swap (recipe compile_classpath_dirs) and of the Arodnap module build, never run: slf4j-api from the war (the plugin gets it from
+# the Jenkins core), winstone.jar (jakarta.servlet) and the library jars of the plugins.
 set -eu
 P=/pristine; D=$P/jenkins; PL=$D/jhome_template/plugins
 mkdir -p "$PL" "$P/compile_libs"
@@ -24,4 +24,6 @@ plug woodstox-core-api 7.2.1-6.v3718a_a_11f5c4 443bb0e652901dbcbf1a6ba8e83935199
 [ -f "$D/winstone.jar" ] || unzip -p "$D/jenkins.war" executable/winstone.jar > "$D/winstone.jar"
 [ -f "$P/compile_libs/winstone.jar" ] || cp "$D/winstone.jar" "$P/compile_libs/winstone.jar"
 [ -f "$P/compile_libs/slf4j-api-2.0.17.jar" ] || unzip -p "$D/jenkins.war" WEB-INF/lib/slf4j-api-2.0.17.jar > "$P/compile_libs/slf4j-api-2.0.17.jar"
+# the library jars of the six plugins (Reactor, Jackson 3, ...): the Arodnap module build of mcp-core compiles the whole module and sc.py does not open .hpi files
+for h in "$PL"/*.hpi; do unzip -q -n -j "$h" 'WEB-INF/lib/*.jar' -d "$P/compile_libs"; done
 echo "fetch.sh done"

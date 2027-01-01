@@ -26,5 +26,9 @@
     "fd_limit": 1024,
     "measure_cmdline_contains": null
   },
-  "upstream_source_page": "https://github.com/apache/flume/tree/release-1.7.0 (source archive apache-flume-1.7.0-src.tar.gz, published sha1)"
+  "upstream_source_page": "https://github.com/apache/flume/tree/release-1.7.0 (source archive apache-flume-1.7.0-src.tar.gz, published sha1)",
+  "arodnap": {
+    "jdk": "17",
+    "module_build": {}
+  }
 }

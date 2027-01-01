@@ -26,5 +26,13 @@
     "fd_limit": 1024,
     "measure_cmdline_contains": null
   },
-  "upstream_source_page": "https://github.com/apache/zookeeper/tree/release-3.4.14 (3.4.14 publishes no separate source archive: the release tarball holds the sources, zookeeper-server/src/main/java)"
+  "upstream_source_page": "https://github.com/apache/zookeeper/tree/release-3.4.14 (3.4.14 publishes no separate source archive: the release tarball holds the sources, zookeeper-server/src/main/java)",
+  "arodnap": {
+    "jdk": "17",
+    "module_build": {
+      "cp_front": [
+        "lib_dist/slf4j-api-1.7.25.jar"
+      ]
+    }
+  }
 }

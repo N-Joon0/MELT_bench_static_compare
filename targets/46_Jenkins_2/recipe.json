@@ -34,5 +34,11 @@
   "compile_classpath_dirs": [
     "compile_libs"
   ],
-  "upstream_source_page": "https://github.com/modelcontextprotocol/java-sdk/tree/v2.0.1 (GitHub tag archive, no published checksum: sha256 62bd99772d79dd8b672872446842cd2a7d206c453ffb143df17cbbc905b77bc5, downloaded 2027-01-01)"
+  "upstream_source_page": "https://github.com/modelcontextprotocol/java-sdk/tree/v2.0.1 (GitHub tag archive, no published checksum: sha256 62bd99772d79dd8b672872446842cd2a7d206c453ffb143df17cbbc905b77bc5, downloaded 2027-01-01)",
+  "arodnap": {
+    "jdk": "17",
+    "module_build": {
+      "release": 17
+    }
+  }
 }

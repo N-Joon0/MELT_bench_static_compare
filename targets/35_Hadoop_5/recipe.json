@@ -32,5 +32,16 @@
     "fd_limit": 1024,
     "measure_cmdline_contains": null
   },
-  "upstream_source_page": "https://github.com/apache/hadoop/tree/rel/release-3.2.4 (source = share/hadoop/yarn/sources/hadoop-yarn-common-3.2.4-sources.jar of the shipped distribution, unpacked by fetch.sh at the upstream module path; the source archive hadoop-3.2.4-src.tar.gz is not in the local cache)"
+  "upstream_source_page": "https://github.com/apache/hadoop/tree/rel/release-3.2.4 (source = share/hadoop/yarn/sources/hadoop-yarn-common-3.2.4-sources.jar of the shipped distribution, unpacked by fetch.sh at the upstream module path; the source archive hadoop-3.2.4-src.tar.gz is not in the local cache)",
+  "arodnap": {
+    "jdk": "17",
+    "module_build": {
+      "cp_back": [
+        "lib_dist/hadoop-client-api-*.jar",
+        "lib_dist/hadoop-client-runtime-*.jar",
+        "lib_dist/hadoop-client-minicluster-*.jar"
+      ],
+      "release": 8
+    }
+  }
 }

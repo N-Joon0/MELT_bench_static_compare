@@ -8,8 +8,34 @@ Your own `baseline` writes `results/<target>/reference.json`; compare it with th
 **What the maintainer confirmed (and nothing more):** for every target below the download works, the server boots with our settings (`prepare.sh` included), and the leak trigger runs with the target's sessions (60 triggers, few failures, growing fd count).
 **Everything after that is yours:** `baseline` -> `arodnap` -> `evaluate`, including the errors you meet on the way (build, swap, boot after a swap, Maven dependencies, tool failures). Fix harness or definition problems and write them down; a failure INSIDE the tool is a result, not an error (see `ARODNAP_DECISIONS.md`).
 The numbers in the table are what the maintainer's host happened to produce while the checks were made; use them to see whether your own run is in the same range, not as a target to hit. `FAIL`, `not run` or a note means: not confirmed yet, not that the target is wrong.
-Arodnap build preparation (`arodnap_prepare.sh`, recipe key `arodnap`) exists only for the first six targets (7, 18, 24, 25, 72, 82); for the others you create it, applied to the copy only and listed in the Arodnap table of the README.
+The recipe key `arodnap` exists for every target that `sc.py pipeline` lists; `sc.py pipeline --dry-run` shows the targets it leaves out and why.
 Suggested order: start with targets whose baseline is short (6, 12, 14, 74, 8, 11, 16, 22, 21, 49, 50, 2 ...), leave the very long ones (48, 56, 75, 83, 27, 13, 19, 20, 38, 45) for the end.
+
+## Socket targets ready to run (2027-01-01)
+18 socket and selector targets were added between 2026-12-31 and 2027-01-01. For each of them the baseline control and the upstream-fix oracle are PASS on the maintainer's host, and the Arodnap input
+(`arodnap.module_build`) compiles the whole leak module (`sc.py arodnap-input T --check`: BUILD_OK). **Arodnap itself was not run on any of them.** All download addresses answered on 2027-01-01.
+
+`pipeline` does not fetch, so fetch first (about 5 GB of downloads). In order of run time, short ones first:
+```
+git pull
+T="28 33 35 37 40 53 85 71 42 30 3 5 26 79 31 46 1 41"
+for t in $T; do python3 sc.py fetch $t || echo "FETCH FAILED $t"; done
+python3 sc.py pipeline $T --dry-run
+python3 sc.py pipeline $T -j 2 --jobs-arodnap 2
+```
+Time of the target-side steps on the maintainer's host (original + rebuilt baseline + oracle; `evaluate` takes about as long as the oracle):
+under 5 min: 28, 33, 35, 37, 40, 53, 85; 10 to 30 min: 71, 42, 30, 3, 5, 26; 35 to 80 min: 79, 31, 46, 1; about 2 h 25 min: 41. Arodnap's own time is not known.
+
+What to know before reading a result:
+- 33_AKHQ: most classes use Lombok, and Arodnap 0.1.0 does not support Lombok projects (see 50_Defold in `ARODNAP_DECISIONS.md`), so expect `FAIL_TOOL`. `fetch.sh` also replaces two source files by their delombok output.
+- 53_Flume_5, 31_Accumulo: the EMFILE count depends on GC or varies (7666 / 3942 and 43 / 74 here). Your numbers may differ; the budget comes from your own baseline.
+- 46_Jenkins_2: source and patch are those of the MCP Java SDK (`mcp-core`), not of the Jenkins plugin.
+- 1_HBase: `javac_args` has `-sourcepath`, because the Hadoop distribution holds `*-sources.jar` files that javac would compile too.
+- 24_CrateDB (file target): `scenario.json` now has `cap_add`. A container made before needs `python3 sc.py rm 24 --yes && python3 sc.py up 24`.
+- 1, 5, 26, 37, 41, 42, 71 hold the leak class in two jars. If a patch adds a NEW class (also an anonymous or inner class), `sc_build.py` puts it only into the first of them (see `new_classes` and `jars_changed` in
+  `results/T/<run>/build/patched.json`). When a run with `new_classes` above 0 fails with `NoClassDefFoundError` in the server log, the verdict is not valid: report it instead of counting it (seen with the fix of 66_ActiveMQ_5).
+
+78_HBase_5 follows when its oracle is done. 23, 47, 55, 66 and 84 have no `arodnap` key, so `pipeline` leaves them out.
 
 | target | sessions | baseline control (our host) | budget_triggers | date | notes |
 |---|---|---|---|---|---|

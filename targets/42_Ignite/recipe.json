@@ -26,5 +26,15 @@
     "fd_limit": 1024,
     "measure_cmdline_contains": null
   },
-  "upstream_source_page": "https://github.com/apache/ignite/tree/2.6.0 (source archive apache-ignite-2.6.0-src.zip, published sha512)"
+  "upstream_source_page": "https://github.com/apache/ignite/tree/2.6.0 (source archive apache-ignite-2.6.0-src.zip, published sha512)",
+  "arodnap": {
+    "jdk": "17",
+    "module_build": {
+      "source": 11,
+      "javac_args": [
+        "--add-exports=java.base/sun.nio.ch=ALL-UNNAMED",
+        "--add-exports=java.management/com.sun.jmx.mbeanserver=ALL-UNNAMED"
+      ]
+    }
+  }
 }

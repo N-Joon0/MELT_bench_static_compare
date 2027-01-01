@@ -108,6 +108,12 @@ cannot be compiled there. The leak module is always compiled whole (no narrower 
   projects are not supported yet" (`FAIL_TOOL`, a tool limitation; recorded as the result). Delombok of that file would be the only way around
   it, and it changes the analysed source: not done.
 
+- 33_AKHQ (input made 2027-01-01, Arodnap not run yet): most classes use Lombok, so the same `FAIL_TOOL` as for 50_Defold is expected. The module compiles with the Lombok processor
+  (`module_build.processor_path`). `fetch.sh` replaces two source files by their delombok output for the compile swap of the baseline, so the analysed source differs from upstream in these two files.
+
+**Input side of the 18 socket targets (2027-01-01):** all use `arodnap.module_build`, and each compile test gave BUILD_OK. No source file was changed for it. 1_HBase needs `-sourcepath hbase-server/src/main/java`:
+the Hadoop distribution holds `*-sources.jar` files, and javac would compile classes out of them. 46_Jenkins_2 analyses `mcp-core` of the MCP Java SDK, where the leak is, not the Jenkins plugin.
+
 **Input side, for the targets that do run** (see README, section Arodnap): targets whose project build cannot run use `arodnap.module_build`
 (26 targets on 2026-12-24); 8 targets use their project build (`arodnap.args` / `arodnap_prepare.sh`). Jars the distribution lacks are pinned by Maven
 coordinate and sha1 (`fetch_jars`), never stored in the repository. `sc.py arodnap-input T --check` makes and tests the key.

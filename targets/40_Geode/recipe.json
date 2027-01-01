@@ -27,5 +27,20 @@
     "fd_limit": 1024,
     "measure_cmdline_contains": null
   },
-  "upstream_source_page": "https://github.com/apache/geode/tree/rel/v1.14.3 (source archive apache-geode-1.14.3-src.tgz, published sha256)"
+  "upstream_source_page": "https://github.com/apache/geode/tree/rel/v1.14.3 (source archive apache-geode-1.14.3-src.tgz, published sha256)",
+  "arodnap": {
+    "jdk": "17",
+    "module_build": {
+      "fetch_jars": [
+        {
+          "maven": "org.jetbrains:annotations:21.0.1",
+          "sha1": "3d8aebff2ddbcdcfab2c29e5975fc4cdf3bb9640"
+        }
+      ],
+      "source": 11,
+      "javac_args": [
+        "--add-exports=java.management/com.sun.jmx.remote.security=ALL-UNNAMED"
+      ]
+    }
+  }
 }
