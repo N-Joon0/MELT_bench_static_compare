@@ -1,0 +1,15 @@
+84_Flink upstream-fix oracle (socket exhaustion track, MELT_bench/docs/S15_socket_exhaustion.md)
+
+Fix: FLINK-13689 "Fix thread leak in Elasticsearch connector when cluster is down", release-1.10 commit b717877f69d90b3081bb6a79e8d78196831256a7 (first tag release-1.10.2;
+master 79f2f04ecb in 1.11.0). fix.patch = `git show b717877f69` from the local clone MELT_bench_JLeaks/pilot/repos/apache__flink (downloads pre-approved by the user 2026-12-27).
+
+Oracle kind: RELEASED CONNECTOR. The leaking code ships in the user job jar (the shaded connector is bundled into esjob.jar, as in the survey), not in the Flink distribution.
+The oracle job jar is built exactly as fetch.sh builds base/job/esjob.jar (same EsJob.java, same 11L javac, same fat-jar steps), but with the released fixed connector
+flink-sql-connector-elasticsearch6_2.11-1.10.2.jar (Maven Central, sha1 dbd35bcb5ad103dc3e81c57cbe0632dc9c1b139e). It is swapped in place of base/job/esjob.jar
+(orig md5 f5b28aa0dbd9438f0d51d6c99cf72536) for the oracle run only; the original is restored and its md5 checked. Flink 1.10.1 cluster unchanged.
+
+SC (MELT_bench_static_compare): SC swaps classes built from source, so fix.patch is the source change itself and not the 1.10.2 connector: the flink-connector-elasticsearch6 and
+flink-connector-elasticsearch-base (main) parts of b717877f69. The Elasticsearch 2, 5 and 7 parts and the tests are left out (other modules, not in esjob.jar).
+It is written against the source that fetch.sh adapts (relocated package names, three casts; see adapt_source.py); the changed lines are those of the commit.
+`sc.py oracle 84_Flink` applies fix.patch to the source in src/84_Flink, compiles the changed files with sc_build.py, swaps the classes into the run tree (/work) and sends the leak trigger
+budget_triggers times (results/84_Flink/reference.json). The release swap of MELT_bench above is not used here.

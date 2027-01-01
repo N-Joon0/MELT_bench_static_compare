@@ -1,0 +1,87 @@
+FLINK-13689, release-1.10 commit b717877f69: Elasticsearch 6 and base connector parts, against the adapted source (adapt_source.py).
+--- a/flink-connectors/flink-connector-elasticsearch6/src/main/java/org/apache/flink/streaming/connectors/elasticsearch6/Elasticsearch6ApiCallBridge.java
++++ b/flink-connectors/flink-connector-elasticsearch6/src/main/java/org/apache/flink/streaming/connectors/elasticsearch6/Elasticsearch6ApiCallBridge.java
+@@ -68,24 +68,12 @@
+ 	}
+ 
+ 	@Override
+-	public RestHighLevelClient createClient(Map<String, String> clientConfig) throws IOException {
++	public RestHighLevelClient createClient(Map<String, String> clientConfig) {
+ 		RestClientBuilder builder = RestClient.builder(httpHosts.toArray(new HttpHost[httpHosts.size()]));
+ 		restClientFactory.configureRestClientBuilder(builder);
+ 
+ 		RestHighLevelClient rhlClient = new RestHighLevelClient(builder);
+ 
+-		if (LOG.isInfoEnabled()) {
+-			LOG.info("Pinging Elasticsearch cluster via hosts {} ...", httpHosts);
+-		}
+-
+-		if (!rhlClient.ping()) {
+-			throw new RuntimeException("There are no reachable Elasticsearch nodes!");
+-		}
+-
+-		if (LOG.isInfoEnabled()) {
+-			LOG.info("Created Elasticsearch RestHighLevelClient connected to {}", httpHosts.toString());
+-		}
+-
+ 		return rhlClient;
+ 	}
+ 
+@@ -139,4 +127,19 @@
+ 			flushOnCheckpoint,
+ 			numPendingRequestsRef);
+ 	}
++
++	@Override
++	public void verifyClientConnection(RestHighLevelClient client) throws IOException {
++		if (LOG.isInfoEnabled()) {
++			LOG.info("Pinging Elasticsearch cluster via hosts {} ...", httpHosts);
++		}
++
++		if (!client.ping()) {
++			throw new RuntimeException("There are no reachable Elasticsearch nodes!");
++		}
++
++		if (LOG.isInfoEnabled()) {
++			LOG.info("Elasticsearch RestHighLevelClient is connected to {}", httpHosts.toString());
++		}
++	}
+ }
+--- a/flink-connectors/flink-connector-elasticsearch-base/src/main/java/org/apache/flink/streaming/connectors/elasticsearch/ElasticsearchSinkBase.java
++++ b/flink-connectors/flink-connector-elasticsearch-base/src/main/java/org/apache/flink/streaming/connectors/elasticsearch/ElasticsearchSinkBase.java
+@@ -297,6 +297,7 @@
+ 	@Override
+ 	public void open(Configuration parameters) throws Exception {
+ 		client = callBridge.createClient(userConfig);
++		callBridge.verifyClientConnection(client);
+ 		bulkProcessor = buildBulkProcessor(new BulkProcessorListener());
+ 		requestIndexer = callBridge.createBulkProcessorIndexer(bulkProcessor, flushOnCheckpoint, numPendingRequests);
+ 		failureRequestIndexer = new BufferingNoOpRequestIndexer();
+--- a/flink-connectors/flink-connector-elasticsearch-base/src/main/java/org/apache/flink/streaming/connectors/elasticsearch/ElasticsearchApiCallBridge.java
++++ b/flink-connectors/flink-connector-elasticsearch-base/src/main/java/org/apache/flink/streaming/connectors/elasticsearch/ElasticsearchApiCallBridge.java
+@@ -50,7 +50,7 @@
+ 	 * @param clientConfig The configuration to use when constructing the client.
+ 	 * @return The created client.
+ 	 */
+-	C createClient(Map<String, String> clientConfig) throws IOException;
++	C createClient(Map<String, String> clientConfig);
+ 
+ 	/**
+ 	 * Creates a {@link BulkProcessor.Builder} for creating the bulk processor.
+@@ -81,6 +81,16 @@
+ 		@Nullable ElasticsearchSinkBase.BulkFlushBackoffPolicy flushBackoffPolicy);
+ 
+ 	/**
++	 * Verify the client connection by making a test request/ping to the Elasticsearch cluster.
++	 *
++	 * <p>Called by {@link ElasticsearchSinkBase#open(org.apache.flink.configuration.Configuration)} after creating the client. This makes sure the underlying
++	 * client is closed if the connection is not successful and preventing thread leak.
++	 *
++	 * @param client the Elasticsearch client.
++	 */
++	void verifyClientConnection(C client) throws IOException;
++
++	/**
+ 	 * Creates a {@link RequestIndexer} that is able to work with {@link BulkProcessor} binary compatible.
+ 	 */
+ 	default RequestIndexer createBulkProcessorIndexer(

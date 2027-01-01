@@ -1,0 +1,11 @@
+{
+  "name": "84_Flink",
+  "issue_id": "FLINK-13689 (Flink 1.10.1 Elasticsearch 6 sink: Elasticsearch6ApiCallBridge.createClient leaves the RestHighLevelClient open when the ping fails)",
+  "port": 8081,
+  "health": {"kind": "tcp", "port": 8081},
+  "boot_script": "boot.sh",
+  "process_match": ["org.apache.flink.runtime.taskexecutor.TaskManagerRunner"],
+  "triggers_file": "triggers.json",
+  "boot_timeout": 240,
+  "check_wait": 90
+}

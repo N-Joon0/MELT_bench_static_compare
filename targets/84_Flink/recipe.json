@@ -1,0 +1,38 @@
+{
+  "num": 84,
+  "name": "84_Flink",
+  "issue": "FLINK-13689",
+  "jdk": "11",
+  "resource_class": "socket",
+  "melt_bench_commit": "2c2c429 (MELT_socket clone of MELT_bench, branch socket-exp)",
+  "dist": {
+    "url": "https://archive.apache.org/dist/flink/flink-1.10.1/flink-1.10.1-bin-scala_2.11.tgz",
+    "dir": "flink-1.10.1",
+    "alg": "sha512",
+    "sha": "d86f6c3acff35ba8552756ba41e61e928ff8457c2d92ada85c60a7998dbfa34741367e805c203584eac427db738c172322fb98956b8f0f8c55dc7208d8960fa3"
+  },
+  "source": {
+    "url": "https://archive.apache.org/dist/flink/flink-1.10.1/flink-1.10.1-src.tgz",
+    "checksum_alg": "sha512",
+    "checksum_url_suffix": ".sha512"
+  },
+  "leak_files": [
+    "flink-connectors/flink-connector-elasticsearch6/src/main/java/org/apache/flink/streaming/connectors/elasticsearch6/Elasticsearch6ApiCallBridge.java",
+    "flink-connectors/flink-connector-elasticsearch-base/src/main/java/org/apache/flink/streaming/connectors/elasticsearch/ElasticsearchSinkBase.java",
+    "flink-connectors/flink-connector-elasticsearch-base/src/main/java/org/apache/flink/streaming/connectors/elasticsearch/ElasticsearchApiCallBridge.java"
+  ],
+  "leak_fd_kind": "socket",
+  "run": {
+    "sessions": 1,
+    "max_triggers": 150,
+    "fd_limit": 1024,
+    "measure_cmdline_contains": null
+  },
+  "swap_dirs": [
+    "job"
+  ],
+  "compile_classpath_dirs": [
+    "flink-1.10.1/lib"
+  ],
+  "upstream_source_page": "https://github.com/apache/flink/tree/release-1.10.1"
+}
