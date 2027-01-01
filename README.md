@@ -6,7 +6,10 @@ Each target is a real server in its buggy version with a leak trigger that drive
 **Read [targets/STATUS.md](targets/STATUS.md) first** (what is confirmed per target, known problems, suggested order) and [ARODNAP_DECISIONS.md](ARODNAP_DECISIONS.md) (which Arodnap version, what was changed, what not).
 
 ## What you need
-Linux, Docker, python3 >= 3.8 (standard library only), network access (apache.org archives, github.com, repo1.maven.org, ...), about 30 GB of disk. Files made by containers are owned by root.
+Linux, Docker (with buildx), network access (apache.org archives, github.com, repo1.maven.org, ...) and these programs on the host: `git`, `python3` >= 3.8 (standard library only), `rsync`, `patch`, `diff`
+(`apt-get install -y git python3 rsync patch diffutils`). Java and Maven are not needed on the host. Disk: about 120 GB for all targets (downloads 22, `pristine` 24, `src` 7, `work` 34, Arodnap copies 8 GB,
+up to 4 GB per patched JDK). Memory: 64 GiB per Arodnap run at the same time. Run everything as root: files made by containers are owned by root.
+Kernel settings to look at before running many targets at once (values of the host all reference numbers come from): `fs.inotify.max_user_instances` 128, `vm.max_map_count` 1048576 (Ubuntu 22.04 has 65530; 24_CrateDB may need 262144).
 
 ## Quick start
 Once per machine:
@@ -15,8 +18,19 @@ git clone https://github.com/N-Joon0/MELT_bench_static_compare.git && cd MELT_be
 python3 sc.py image               # image sc-runtime:1 (Ubuntu 22.04, JDK 11/17/21/25)
 python3 sc.py arodnap-image       # tool image sc-arodnap:1
 python3 sc.py jdk-emfile          # EMFILE-note JDKs 11L/17L/21L/25L -> tools/jdk-emfile/jdk/   (network; 11L took 6 min with 96 make jobs, most of it downloads)
-bash third_party/arodnap_ext/build.sh   # Arodnap v0.1.0 (pinned commit) + MELT_ext.diff -> arodnap_ext/   (JDK 21, Maven, network)
+docker run --rm -v "$PWD:$PWD" -w "$PWD" sc-arodnap:1 bash third_party/arodnap_ext/build.sh   # Arodnap v0.1.0 (pinned commit) + MELT_ext.diff -> arodnap_ext/   (network)
 ```
+Inside a working container that uses the host's Docker, the left side of `-v` must be the path on the host. Measured on an empty Ubuntu 22.04 (2027-01-01): images 3 min each, 11L 5 min, 21L and 25L 2.5 min each
+with 64 jobs, Arodnap 1 min. Keep this order: a target container made before the patched JDKs has the stock JDK.
+
+All targets of the benchmark (61; 8 of them are on hold for Arodnap and `pipeline` leaves them out). Name the targets, because without names `pipeline` also takes targets that are not in the benchmark:
+```
+T=$(cat targets/BENCHMARK_61.txt)                                     # shortest target first
+for t in $T; do python3 sc.py fetch $t || echo "FETCH FAILED $t"; done   # about 7.5 GB for the file targets and 5 GB for the socket targets
+python3 sc.py pipeline $T --dry-run
+python3 sc.py pipeline $T -j 4 --jobs-arodnap 4
+```
+A step that ended with an error counts as done; `--redo STEP` runs it again.
 The patched JDKs (EMFILE note, required by `baseline` and `evaluate`) go to `tools/jdk-emfile/jdk/<jdk>L` (11L, 17L, 21L, 25L; not tracked, about 330 MB each).
 Build them once with `python3 sc.py jdk-emfile` (after `sc.py image`): for each version it downloads the pinned Ubuntu 22.04 OpenJDK source package
 (sha256-checked), applies `tools/jdk-emfile/patches/`, builds it in a container of `image/Dockerfile.jdkbuild` (boot JDK, `conf/` and certificates = the

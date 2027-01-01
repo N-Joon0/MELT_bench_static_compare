@@ -138,7 +138,7 @@ step_fetch() {
     for m in "${MIRRORS[@]}"; do
       local url="$m/$f"; [ "$KIND" = github ] && url="$m"
       log "download $url"
-      if curl -fL --retry 8 --retry-all-errors --retry-delay 5 -sS -o "$DL/$f.part" "$url"; then
+      if curl -fL --connect-timeout 20 --speed-time 30 --speed-limit 5000 --retry 3 --retry-all-errors --retry-delay 5 -sS -o "$DL/$f.part" "$url"; then
         got="$(sha_of "$DL/$f.part")"
         if [ -z "$want" ] || [ "$got" = "$want" ]; then
           mv "$DL/$f.part" "$DL/$f"; ok=yes

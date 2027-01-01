@@ -15,14 +15,8 @@ Suggested order: start with targets whose baseline is short (6, 12, 14, 74, 8, 1
 18 socket and selector targets were added between 2026-12-31 and 2027-01-01. For each of them the baseline control and the upstream-fix oracle are PASS on the maintainer's host, and the Arodnap input
 (`arodnap.module_build`) compiles the whole leak module (`sc.py arodnap-input T --check`: BUILD_OK). **Arodnap itself was not run on any of them.** All download addresses answered on 2027-01-01.
 
-`pipeline` does not fetch, so fetch first (about 5 GB of downloads). In order of run time, short ones first:
-```
-git pull
-T="28 33 35 37 40 53 85 71 42 30 3 5 26 79 31 46 1 41"
-for t in $T; do python3 sc.py fetch $t || echo "FETCH FAILED $t"; done
-python3 sc.py pipeline $T --dry-run
-python3 sc.py pipeline $T -j 2 --jobs-arodnap 2
-```
+How to install on a new server and run all 61 targets of the benchmark: README, Quick start. `pipeline` does not fetch, so fetch first. Only these 18: `T="28 33 35 37 40 53 85 71 42 30 3 5 26 79 31 46 1 41"`.
+
 Time of the target-side steps on the maintainer's host (original + rebuilt baseline + oracle; `evaluate` takes about as long as the oracle):
 under 5 min: 28, 33, 35, 37, 40, 53, 85; 10 to 30 min: 71, 42, 30, 3, 5, 26; 35 to 80 min: 79, 31, 46, 1; about 2 h 25 min: 41. Arodnap's own time is not known.
 
@@ -35,7 +29,7 @@ What to know before reading a result:
 - 1, 5, 26, 37, 41, 42, 71 hold the leak class in two jars. If a patch adds a NEW class (also an anonymous or inner class), `sc_build.py` puts it only into the first of them (see `new_classes` and `jars_changed` in
   `results/T/<run>/build/patched.json`). When a run with `new_classes` above 0 fails with `NoClassDefFoundError` in the server log, the verdict is not valid: report it instead of counting it (seen with the fix of 66_ActiveMQ_5).
 
-78_HBase_5 follows when its oracle is done. 23, 47, 55, 66 and 84 have no `arodnap` key, so `pipeline` leaves them out.
+78_HBase_5 has its `arodnap` key (BUILD_OK); its row follows when its oracle is done. 23, 47, 55, 66 and 84 are not in the benchmark (leaks of selectors alone) and have no `arodnap` key, so `pipeline` leaves them out.
 
 | target | sessions | baseline control (our host) | budget_triggers | date | notes |
 |---|---|---|---|---|---|
