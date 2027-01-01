@@ -1,0 +1,30 @@
+{
+  "num": 28,
+  "name": "28_Kafka",
+  "issue": "KAFKA-6529",
+  "jdk": "11",
+  "resource_class": "socket",
+  "melt_bench_commit": "2c2c429 (MELT_socket clone of MELT_bench, branch socket-exp)",
+  "dist": {
+    "url": "https://archive.apache.org/dist/kafka/1.0.0/kafka_2.11-1.0.0.tgz",
+    "dir": "kafka_2.11-1.0.0",
+    "alg": "sha512",
+    "sha": "b698028485d460c494af942b2dfa41c7342a2ad6052b543c95289cd1e832a1ebcf679b7e568dcabc342c799765337b94f91bc0cf0ee915534cdf82d1635a622a"
+  },
+  "source": {
+    "url": "https://archive.apache.org/dist/kafka/1.0.0/kafka-1.0.0-src.tgz",
+    "checksum_alg": "sha512",
+    "checksum_url_suffix": ".sha512"
+  },
+  "leak_files": [
+    "clients/src/main/java/org/apache/kafka/common/network/Selector.java"
+  ],
+  "leak_fd_kind": "socket",
+  "run": {
+    "sessions": 1,
+    "max_triggers": 1900,
+    "fd_limit": 1024,
+    "measure_cmdline_contains": null
+  },
+  "upstream_source_page": "https://github.com/apache/kafka/tree/1.0.0"
+}

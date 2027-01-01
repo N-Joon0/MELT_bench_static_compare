@@ -1,0 +1,11 @@
+{
+  "name": "28_Kafka",
+  "issue_id": "KAFKA-6529 (Kafka 1.0.0, fixed 1.0.1)",
+  "port": 9092,
+  "health": {"kind": "tcp", "port": 9092},
+  "boot_script": "boot.sh",
+  "process_match": ["kafka.Kafka"],
+  "triggers_file": "triggers.json",
+  "boot_timeout": 180,
+  "check_wait": 60
+}

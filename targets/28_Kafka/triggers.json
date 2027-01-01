@@ -1,0 +1,14 @@
+{
+  "_comment": "28_Kafka (Kafka 1.0.0, KAFKA-6529): the leak trigger is a raw-socket client (driver/staged_produce.py). Pool of the accident experiment = the leak trigger only.",
+  "triggers": [
+    {
+      "id": "leak_staged_produce",
+      "group": "leak",
+      "adapter": "sidecar_py",
+      "timeout_s": 30,
+      "events_per_trigger": 1,
+      "description": "one connection, 1000 pipelined ProduceRequests (v3, acks=1, empty topic list), 30 ms, close with RST (300 requests leak every trigger only on a cold broker, then 17 of 40: a warm broker answers them before the RST arrives; 1000 leak every trigger warm or cold; 3000 also, but each leaked channel then pins the staged receives and the 1 GB heap overflows after about 1760 leaks): the broker's Selector keeps the channel (one socket fd) in closingChannels",
+      "spec": {"module": "driver/staged_produce.py", "port": 9092, "requests": 1000, "delay_ms": 30}
+    }
+  ]
+}

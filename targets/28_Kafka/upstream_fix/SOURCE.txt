@@ -1,0 +1,9 @@
+KAFKA-6529 "Stop file descriptor leak when client disconnects with staged receives" (#4517), commit 7c6244f73b on the 1.0 branch (released in 1.0.1),
+taken from the local clone MELT_bench_JLeaks/pilot/repos/apache__kafka with `git show 7c6244f73b -- clients/src/main/java/org/apache/kafka/common/network/Selector.java`.
+Applies to the 1.0.0 tag without changes (9 hunks, line offsets only). Oracle build (2026-12-23): patched Selector.java compiled with the 11L JDK (--release 8,
+classpath = the distribution libs), the 4 Selector*.class files replaced in a copy of libs/kafka-clients-1.0.0.jar; the copy is put in place only for the oracle run
+and the original jar (md5 recorded in the oracle result dir) is restored afterwards.
+
+SC (MELT_bench_static_compare): fix.patch is copied unchanged from the MELT_bench socket scenario (MELT_socket clone 2c2c429, scenarios/28_Kafka/upstream_fix). `sc.py oracle 28_Kafka`
+applies it to the pristine source of the bug version (src/28_Kafka), compiles the changed files with sc_build.py (javac --release of the shipped classes) and swaps the classes
+into the run tree (/work), then sends the leak trigger budget_triggers times (results/28_Kafka/reference.json). The class copies and swap instructions of MELT_bench are not used here.

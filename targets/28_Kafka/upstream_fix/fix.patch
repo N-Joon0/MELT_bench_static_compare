@@ -1,0 +1,114 @@
+commit 7c6244f73b95e1104904f2b4b9f6a6bf282a5cba
+Author: parafiend <darthfrogger13@hotmail.com>
+Date:   Fri Feb 9 04:59:18 2018 -0800
+
+    KAFKA-6529: Stop file descriptor leak when client disconnects with staged receives (#4517)
+    
+    If an exception is encountered while sending data to a client connection, that connection is disconnected. If there are staged receives for that connection, they are tracked to process those records. However, if the exception was encountered during processing a `RequestChannel.Request`, the `KafkaChannel` for that connection is muted and won't be processed.
+    
+    Disable processing of outstanding staged receives if a send fails. This stops the leak of the memory for pending requests and the file descriptor of the TCP socket.
+    
+    Test that a channel is closed when an exception is raised while writing to a socket that has been closed by the client. Since sending a response requires acks != 0, allow specifying the required acks for test requests in SocketServerTest.scala.
+    
+    Author: Graham Campbell <graham.campbell@salesforce.com>
+    
+    Reviewers: Jason Gustafson <jason@confluent.io>, Rajini Sivaram <rajinisivaram@googlemail.com>, Ismael Juma <ismael@juma.me.uk>, Ted Yu <yuzhihong@gmail.com>
+
+diff --git a/clients/src/main/java/org/apache/kafka/common/network/Selector.java b/clients/src/main/java/org/apache/kafka/common/network/Selector.java
+index 6bfcfd21a9..ed037b3a8f 100644
+--- a/clients/src/main/java/org/apache/kafka/common/network/Selector.java
++++ b/clients/src/main/java/org/apache/kafka/common/network/Selector.java
+@@ -325,9 +325,9 @@ public class Selector implements Selectable, AutoCloseable {
+             } catch (Exception e) {
+                 // update the state for consistency, the channel will be discarded after `close`
+                 channel.state(ChannelState.FAILED_SEND);
+-                // ensure notification via `disconnected`
++                // ensure notification via `disconnected` when `failedSends` are processed in the next poll
+                 this.failedSends.add(connectionId);
+-                close(channel, false);
++                close(channel, false, false);
+                 if (!(e instanceof CancelledKeyException)) {
+                     log.error("Unexpected exception during send, closing connection {} and rethrowing exception {}",
+                             connectionId, e);
+@@ -450,6 +450,7 @@ public class Selector implements Selectable, AutoCloseable {
+             if (idleExpiryManager != null)
+                 idleExpiryManager.update(channel.id(), currentTimeNanos);
+ 
++            boolean sendFailed = false;
+             try {
+ 
+                 /* complete any connections that have finished their handshake (either normally or immediately) */
+@@ -491,7 +492,13 @@ public class Selector implements Selectable, AutoCloseable {
+ 
+                 /* if channel is ready write to any sockets that have space in their buffer and for which we have data */
+                 if (channel.ready() && key.isWritable()) {
+-                    Send send = channel.write();
++                    Send send = null;
++                    try {
++                        send = channel.write();
++                    } catch (Exception e) {
++                        sendFailed = true;
++                        throw e;
++                    }
+                     if (send != null) {
+                         this.completedSends.add(send);
+                         this.sensors.recordBytesSent(channel.id(), send.size());
+@@ -500,7 +507,7 @@ public class Selector implements Selectable, AutoCloseable {
+ 
+                 /* cancel any defunct sockets */
+                 if (!key.isValid())
+-                    close(channel, true);
++                    close(channel, true, true);
+ 
+             } catch (Exception e) {
+                 String desc = channel.socketDescription();
+@@ -510,7 +517,7 @@ public class Selector implements Selectable, AutoCloseable {
+                     log.debug("Connection with {} disconnected due to authentication exception", desc, e);
+                 else
+                     log.warn("Unexpected error from {}; closing connection", desc, e);
+-                close(channel, true);
++                close(channel, !sendFailed, true);
+             } finally {
+                 maybeRecordTimePerConnection(channel, channelStartTimeNanos);
+             }
+@@ -620,7 +627,7 @@ public class Selector implements Selectable, AutoCloseable {
+                     log.trace("About to close the idle connection from {} due to being idle for {} millis",
+                             connectionId, (currentTimeNanos - expiredConnection.getValue()) / 1000 / 1000);
+                 channel.state(ChannelState.EXPIRED);
+-                close(channel, true);
++                close(channel, true, true);
+             }
+         }
+     }
+@@ -674,7 +681,7 @@ public class Selector implements Selectable, AutoCloseable {
+             // There is no disconnect notification for local close, but updating
+             // channel state here anyway to avoid confusion.
+             channel.state(ChannelState.LOCAL_CLOSE);
+-            close(channel, false);
++            close(channel, false, false);
+         } else {
+             KafkaChannel closingChannel = this.closingChannels.remove(id);
+             // Close any closing channel, leave the channel in the state in which closing was triggered
+@@ -694,7 +701,10 @@ public class Selector implements Selectable, AutoCloseable {
+      * closed immediately. The channel will not be added to disconnected list and it is the
+      * responsibility of the caller to handle disconnect notifications.
+      */
+-    private void close(KafkaChannel channel, boolean processOutstanding) {
++    private void close(KafkaChannel channel, boolean processOutstanding, boolean notifyDisconnect) {
++
++        if (processOutstanding && !notifyDisconnect)
++            throw new IllegalStateException("Disconnect notification required for remote disconnect after processing outstanding requests");
+ 
+         channel.disconnect();
+ 
+@@ -712,8 +722,9 @@ public class Selector implements Selectable, AutoCloseable {
+         if (processOutstanding && deque != null && !deque.isEmpty()) {
+             // stagedReceives will be moved to completedReceives later along with receives from other channels
+             closingChannels.put(channel.id(), channel);
++            log.debug("Tracking closing connection {} to process outstanding requests", channel.id());
+         } else
+-            doClose(channel, processOutstanding);
++            doClose(channel, notifyDisconnect);
+         this.channels.remove(channel.id());
+ 
+         if (idleExpiryManager != null)
