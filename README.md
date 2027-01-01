@@ -12,7 +12,12 @@ up to 4 GB per patched JDK). Memory: 64 GiB per Arodnap run at the same time. Ru
 Kernel settings to look at before running many targets at once (values of the host all reference numbers come from): `fs.inotify.max_user_instances` 128, `vm.max_map_count` 1048576 (Ubuntu 22.04 has 65530; 24_CrateDB may need 262144).
 
 ## Quick start
-Once per machine:
+On a new server, one command does everything of this block and the downloads of the 61 benchmark targets, independent parts at the same time (logs in `logs/setup/`; run it again after an error, finished parts are skipped):
+```
+git clone https://github.com/N-Joon0/MELT_bench_static_compare.git && cd MELT_bench_static_compare
+./setup.sh                        # ./setup.sh 28 33 = only these targets; --no-fetch = no target downloads
+```
+With `tools/jdk-emfile/jdk-emfile-L.tar.xz` and its `.sha256` copied from another machine before, it unpacks the patched JDKs instead of building them. The same by hand, once per machine:
 ```
 git clone https://github.com/N-Joon0/MELT_bench_static_compare.git && cd MELT_bench_static_compare
 python3 sc.py image               # image sc-runtime:1 (Ubuntu 22.04, JDK 11/17/21/25)
