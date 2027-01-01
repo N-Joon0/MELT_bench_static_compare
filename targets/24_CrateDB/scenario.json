@@ -8,5 +8,5 @@
   "triggers_file": "triggers.json",
   "boot_timeout": 240,
   "check_wait": 90,
-  "docker": {"cgroupns": "host"}
+  "docker": {"cgroupns": "host", "cap_add": ["SYS_PTRACE"]}
 }

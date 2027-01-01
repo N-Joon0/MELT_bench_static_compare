@@ -17,7 +17,8 @@ sleep 1
 
 rm -rf /work/run /work/tmp
 mkdir -p /work/run/jh/userContent /work/tmp "$LOG_DIR"
-head -c 3000 /dev/urandom > /work/run/jh/userContent/icon.png
+# fixed pseudo-random bytes (seeded), the same file as in MELT_bench (02ab19a): every boot serves the same content (2027-01-01; before: 3000 bytes of /dev/urandom)
+python3 -c "import random,sys; r=random.Random(22); sys.stdout.buffer.write(bytes(r.getrandbits(8) for _ in range(3000)))" > /work/run/jh/userContent/icon.png
 export JENKINS_HOME=/work/run/jh
 TS="$(date +%s)"
 BOOT_LOG="$LOG_DIR/boot_${MODE}_${TS}.log"
