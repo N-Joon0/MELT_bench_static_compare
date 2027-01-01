@@ -1,0 +1,16 @@
+46_Jenkins_2 oracle (2026-12-23). Leak: MCP Java SDK 2.0.1 (bundled in mcp-server plugin 0.217) McpStreamableServerSession.listeningStream() replaces the
+listening stream with AtomicReference.set and never closes the old one, so the server-side socket of a replaced GET stream stays in CLOSE_WAIT.
+Upstream fix in the SDK (both in v2.1.0, not in v2.0.1): 4186ca13 "Fix stream leak when resuming streams with LAST_EVENT_ID" makes listeningStream() use
+getAndSet and close the replaced stream; 04bc1e87 changes that close to releaseTransport() (the SDK also adds an idle-session sweeper in 50991f9b). The plugin takes it with PR 279, commit ba12aad "Reclaim idle Streamable HTTP
+sessions (#278) (#279)" (SDK 2.0.1 -> 2.1.0, sessionSweepInterval property, default 1800 s), first released in plugin 0.221.v42ee125fc488.
+Oracle artifact: the released mcp-server 0.221.v42ee125fc488 hpi from updates.jenkins.io (sha256 42d2cea4734eda28078bf51e2154ca2dd757d8227cee30d3ef5946d2f9330352,
+equal to plugin-versions.json). Between 0.217 and 0.221 the plugin has 3 more commits (#216 cancel-build tool, #280 duplicate dependency, #281 cancelBuild queueId),
+none in the transport code. Same Jenkins-Version and Plugin-Dependencies as 0.217. No setting changed (sweep interval stays default).
+The hpi is put at base/jenkins/jhome_template/plugins/mcp-server.hpi only for the oracle run; the original (md5 b09bff7cd4dd0ab1bcd9efedc1087c85) is restored afterwards.
+Clones used: jenkinsci/mcp-server-plugin, modelcontextprotocol/java-sdk (session scratchpad upstream_dl/46_Jenkins_2).
+
+SC (MELT_bench_static_compare): SC swaps classes built from source, so the fix is the two SDK commits themselves and not the 0.221 plugin. fix.patch = sdk_4186ca13_replaced_stream.patch and then
+sdk_04bc1e87_release_transport.patch (MELT_socket clone 2c2c429, scenarios/46_Jenkins_2/upstream_fix) applied to MCP Java SDK v2.0.1, main source files only (the test files of the commits are left out), written as one diff.
+The idle-session sweeper (50991f9b) and the plugin change of PR 279 are NOT in it.
+`sc.py oracle 46_Jenkins_2` applies fix.patch to the source in src/46_Jenkins_2, compiles the changed files with sc_build.py, swaps the classes into the run tree (/work) and sends the leak trigger
+budget_triggers times (results/46_Jenkins_2/reference.json). The release swap of MELT_bench above is not used here.

@@ -1,0 +1,13 @@
+{
+  "_comment": "46_Jenkins_2 (mcp-server plugin 0.217): one trigger = an MCP client reconnect: initialize, then GET /mcp-server/mcp (SSE stream) twice for the same Mcp-Session-Id, then the client closes both sockets without DELETE. The replaced listening stream is never closed by the SDK (its server-side socket stays in CLOSE_WAIT); the live one is reaped by the 30 s keepalive.",
+  "triggers": [
+    {
+      "id": "leak_mcp_reconnect",
+      "group": "leak",
+      "adapter": "sidecar_py",
+      "timeout_s": 30,
+      "events_per_trigger": 1,
+      "spec": {"module": "driver/mcp_reconnect.py", "port": 8080, "path": "/mcp-server/mcp"}
+    }
+  ]
+}

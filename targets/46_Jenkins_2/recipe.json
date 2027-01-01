@@ -1,0 +1,38 @@
+{
+  "num": 46,
+  "name": "46_Jenkins_2",
+  "issue": "jenkinsci/mcp-server-plugin PR 279 (MCP Java SDK 2.0.1)",
+  "jdk": "21",
+  "resource_class": "socket",
+  "melt_bench_commit": "2c2c429 (MELT_socket clone of MELT_bench, branch socket-exp)",
+  "dist": {
+    "url": "https://get.jenkins.io/war-stable/2.541.3/jenkins.war",
+    "dir": "jenkins.war",
+    "alg": "sha256",
+    "sha": "0000addfa8722963164137a4e0e60abc227d9d60710c4deb19481f9a751cf512"
+  },
+  "source": {
+    "url": "https://github.com/modelcontextprotocol/java-sdk/archive/refs/tags/v2.0.1.tar.gz"
+  },
+  "leak_files": [
+    "mcp-core/src/main/java/io/modelcontextprotocol/spec/McpStreamableServerSession.java",
+    "mcp-core/src/main/java/io/modelcontextprotocol/server/transport/HttpServletStreamableServerTransportProvider.java"
+  ],
+  "leak_fd_kind": "socket",
+  "run": {
+    "sessions": 1,
+    "max_triggers": 2000,
+    "fd_limit": 1024,
+    "measure_cmdline_contains": null
+  },
+  "swap_dirs": [
+    "jenkins/jhome_template/plugins"
+  ],
+  "nested_wars": [
+    "jenkins/jhome_template/plugins/mcp-server.hpi"
+  ],
+  "compile_classpath_dirs": [
+    "compile_libs"
+  ],
+  "upstream_source_page": "https://github.com/modelcontextprotocol/java-sdk/tree/v2.0.1 (GitHub tag archive, no published checksum: sha256 62bd99772d79dd8b672872446842cd2a7d206c453ffb143df17cbbc905b77bc5, downloaded 2027-01-01)"
+}

@@ -1,0 +1,11 @@
+{
+  "name": "46_Jenkins_2",
+  "issue_id": "mcp-server-plugin PR 279 (plugin 0.217, fixed 0.221)",
+  "port": 8080,
+  "health": {"kind": "http", "url": "http://127.0.0.1:8080/login", "ok_codes": [200]},
+  "boot_script": "boot.sh",
+  "process_match": ["winstone.Launcher"],
+  "triggers_file": "triggers.json",
+  "boot_timeout": 300,
+  "check_wait": 120
+}
