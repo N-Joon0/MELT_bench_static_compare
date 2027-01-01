@@ -1,0 +1,31 @@
+{
+  "num": 3,
+  "name": "3_Drill",
+  "issue": "DRILL-7290",
+  "jdk": "11",
+  "resource_class": "socket",
+  "melt_bench_commit": "2c2c429 (MELT_socket clone of MELT_bench, branch socket-exp)",
+  "dist": {
+    "url": "https://archive.apache.org/dist/drill/drill-1.16.0/apache-drill-1.16.0.tar.gz",
+    "dir": "apache-drill-1.16.0",
+    "alg": "sha512",
+    "sha": "9b35ca22aa7c0edb01fa2baffc26f362bd6e6b34d5779273b39fa38ee5de419efd5f7c57871ceddcb6b0976f6c209e2fa8166d30628cb7b73f8b1443b036119b"
+  },
+  "source": {
+    "url": "https://archive.apache.org/dist/drill/drill-1.16.0/apache-drill-1.16.0-src.tar.gz",
+    "checksum_alg": "sha512",
+    "checksum_url_suffix": ".sha512"
+  },
+  "leak_files": [
+    "contrib/storage-kafka/src/main/java/org/apache/drill/exec/store/kafka/decoders/JsonMessageReader.java",
+    "contrib/storage-kafka/src/main/java/org/apache/drill/exec/store/kafka/KafkaStoragePlugin.java"
+  ],
+  "leak_fd_kind": "socket",
+  "run": {
+    "sessions": 1,
+    "max_triggers": 250,
+    "fd_limit": 1024,
+    "measure_cmdline_contains": null
+  },
+  "upstream_source_page": "https://github.com/apache/drill/tree/drill-1.16.0"
+}

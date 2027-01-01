@@ -1,0 +1,16 @@
+3_Drill upstream fix (DRILL-7290, fixed in 1.17.0 by DRILL-7388 "Kafka improvements", apache/drill ffd3c352586a5884747edcc5a93b0c625a47e100, 2019-11-15, PR #1901)
+
+fix.patch is a HAND BACKPORT of the leak part of that commit to 1.16.0, NOT the whole upstream commit (made here 2027-01-01).
+The whole commit touches 34 files, upgrades the Kafka client and adds options in java-exec, so it does not compile against the 1.16.0 jars. MELT_bench therefore used the whole 1.17.0 release as its
+oracle (PASS, 176 triggers, fd 458 -> 458; MELT_socket clone 2c2c429, scenarios/3_Drill/upstream_fix, which also holds the full commit as fix.patch).
+
+Taken over, with the same code as upstream:
+  KafkaAsyncCloser.java     new file, unchanged: closes a resource in its own thread
+  KafkaStoragePlugin.java   the Guava Closer that kept every consumer until shutdown (registerConsumer) is replaced by KafkaAsyncCloser (registerToClose)
+  MessageIterator.java      AutoCloseable, close() closes its KafkaConsumer
+  KafkaRecordReader.java    close() hands the iterator to registerToClose = the leak fix
+  JsonMessageReader.java    getConsumer no longer registers the consumer with the plugin
+Left out: every other change of the commit (read options, invalid record handling, offset check, log levels, Kafka client version, tests, README).
+
+SC (MELT_bench_static_compare): `sc.py oracle 3_Drill` applies fix.patch to the pristine 1.16.0 source (src/3_Drill), compiles the changed files with sc_build.py and swaps the classes into the run tree
+(/work), then sends the leak trigger budget_triggers times (results/3_Drill/reference.json).

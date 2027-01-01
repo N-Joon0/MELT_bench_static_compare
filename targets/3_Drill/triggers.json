@@ -1,0 +1,5 @@
+{"_comment": "3_Drill (DRILL-7290): one trigger = REST query `select * from kafka.t1` (POST :8047/query.json). Each query creates a KafkaConsumer (JsonMessageReader.getConsumer) that the plugin keeps until it is closed. Topic t1 and the storage plugin come from prepare.sh.",
+ "triggers": [
+  {"id": "leak_kafka_query", "group": "leak", "adapter": "http", "method": "POST", "endpoint": "/query.json", "headers": {"Content-Type": "application/json"},
+   "body": "{\"queryType\":\"SQL\",\"query\":\"select * from kafka.t1\"}", "events_per_trigger": 1}
+]}
