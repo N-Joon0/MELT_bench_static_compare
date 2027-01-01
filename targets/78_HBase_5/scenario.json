@@ -1,0 +1,14 @@
+{
+  "name": "78_HBase_5",
+  "issue_id": "HBASE-28669 (HBase 2.6.0 RecoveredReplicationSource.tryFinish never stops the ReplicationEndpoint of a finished recovered queue: its ZooKeeper client to the peer cluster leaks, fixed 2.6.1 / 2.5.11)",
+  "port": 16032,
+  "health": {"kind": "tcp", "port": 16032},
+  "boot_script": "boot.sh",
+  "process_match": ["hbase.id.str=meltrs[2] .*HRegionServer"],
+  "process_match_regex": true,
+  "triggers_file": "triggers.json",
+  "boot_timeout": 600,
+  "check_wait": 90,
+  "prepare": "bash /scenario/prepare.sh",
+  "prepare_timeout": 400
+}

@@ -1,0 +1,14 @@
+78_HBase_5 upstream-fix oracle (socket exhaustion track, MELT_bench/docs/S15_socket_exhaustion.md)
+
+Fix: HBASE-28669 "After one RegionServer restarts, another RegionServer leaks a connection to ZooKeeper". master commit 73651dcd85 (PR 6147, 2024-09-04); the branch-2.6 /
+branch-2.5 backport is 1aa73e3c3b (PR 6207, 2024-09-06, cherry-pick of 4da88803f3), first releases 2.6.1 and 2.5.11. RecoveredReplicationSource.tryFinish gets
+`if (this.getReplicationEndpoint() != null) { this.getReplicationEndpoint().stop(); }` before manager.removeRecoveredSource(this) (3 lines, main code only, no other file).
+fix.patch = `git show 1aa73e3c3b -- hbase-server/src/main` from the local blob:none clone MELT_bench_JLeaks/pilot/repos/apache__hbase (lazy fetch pre-approved). The parent of
+1aa73e3c3b has the same RecoveredReplicationSource.java as the official hbase-2.6.0-src.tar.gz (byte-identical), so the patch applies to 2.6.0 unchanged.
+
+Why a class backport and not the 2.6.1 release: 2.6.1 also contains the HBASE-28666 fix (WALEntryStream leaks the old WAL reader, the 38_HBase_2 leak), which runs in the same
+rs2 in this scenario (WAL file fds of the live replication source); a whole-release oracle would stop both leaks and could not tell which one caused the EMFILE.
+
+SC (MELT_bench_static_compare): fix.patch is copied unchanged from the MELT_bench socket scenario (MELT_socket clone 2c2c429, scenarios/78_HBase_5/upstream_fix). `sc.py oracle 78_HBase_5`
+applies it to the pristine source of the bug version (src/78_HBase_5), compiles the changed files with sc_build.py (javac --release of the shipped classes) and swaps the classes
+into the run tree (/work), then sends the leak trigger budget_triggers times (results/78_HBase_5/reference.json). The class copies and swap instructions of MELT_bench are not used here.

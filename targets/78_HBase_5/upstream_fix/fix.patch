@@ -1,0 +1,24 @@
+commit 1aa73e3c3bbbc52f4fcef341b823f7f656d0f4ed
+Author: Duo Zhang <zhangduo@apache.org>
+Date:   Fri Sep 6 16:23:07 2024 +0800
+
+    HBASE-28669 After one RegionServer restarts, another RegionServer leaks a connection to ZooKeeper (#6207)
+    
+    Signed-off-by: Duo Zhang <zhangduo@apache.org>
+    Co-authored-by: rodenli <rodenli@tencent.com>
+    (cherry picked from commit 4da88803f33039f06013ad91f7daf97982ecd938)
+
+diff --git a/hbase-server/src/main/java/org/apache/hadoop/hbase/replication/regionserver/RecoveredReplicationSource.java b/hbase-server/src/main/java/org/apache/hadoop/hbase/replication/regionserver/RecoveredReplicationSource.java
+index b615eed7d5..3dd2ead54a 100644
+--- a/hbase-server/src/main/java/org/apache/hadoop/hbase/replication/regionserver/RecoveredReplicationSource.java
++++ b/hbase-server/src/main/java/org/apache/hadoop/hbase/replication/regionserver/RecoveredReplicationSource.java
+@@ -149,6 +149,9 @@ public class RecoveredReplicationSource extends ReplicationSource {
+       boolean allTasksDone = workerThreads.values().stream().allMatch(w -> w.isFinished());
+       if (allTasksDone) {
+         this.getSourceMetrics().clear();
++        if (this.getReplicationEndpoint() != null) {
++          this.getReplicationEndpoint().stop();
++        }
+         manager.removeRecoveredSource(this);
+         LOG.info("Finished recovering queue {} with the following stats: {}", queueId, getStats());
+       }

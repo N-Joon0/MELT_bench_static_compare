@@ -29,7 +29,7 @@ What to know before reading a result:
 - 1, 5, 26, 37, 41, 42, 71 hold the leak class in two jars. If a patch adds a NEW class (also an anonymous or inner class), `sc_build.py` puts it only into the first of them (see `new_classes` and `jars_changed` in
   `results/T/<run>/build/patched.json`). When a run with `new_classes` above 0 fails with `NoClassDefFoundError` in the server log, the verdict is not valid: report it instead of counting it (seen with the fix of 66_ActiveMQ_5).
 
-78_HBase_5 has its `arodnap` key (BUILD_OK); its row follows when its oracle is done. 23, 47, 55, 66 and 84 are not in the benchmark (leaks of selectors alone) and have no `arodnap` key, so `pipeline` leaves them out.
+78_HBase_5: baseline PASS (151 / 111, budget 300), `arodnap` key BUILD_OK; the upstream-fix oracle was still running when this was written, so its row follows. 23, 47, 55, 66 and 84 are not in the benchmark (leaks of selectors alone) and have no `arodnap` key, so `pipeline` leaves them out.
 
 | target | sessions | baseline control (our host) | budget_triggers | date | notes |
 |---|---|---|---|---|---|

@@ -1,0 +1,5 @@
+{"_comment": "78_HBase_5 (HBASE-28669): one trigger = trigger.sh (exec, inside the target container): graceful stop (kill TERM) of RegionServer rs1, rs2 claims rs1's replication queue of peer 1 as a RecoveredReplicationSource and logs 'Finished recovering queue' (the endpoint of the finished source, with its ZooKeeper client to the peer cluster B on port 2182, is never stopped), then rs1 is restarted. The survey's cycle (trig.sh), with the shipped replication.sleep.before.failover (30 s + random 0-30 s).",
+ "triggers": [
+  {"id": "leak_rs1_failover", "group": "leak", "adapter": "exec", "timeout_s": 480, "events_per_trigger": 1,
+   "spec": {"ok_exit": [0], "cmd": ["bash", "/scenario/trigger.sh", "{unique}"]}}
+]}

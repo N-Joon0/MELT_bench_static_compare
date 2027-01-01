@@ -1,0 +1,46 @@
+{
+  "num": 78,
+  "name": "78_HBase_5",
+  "issue": "HBASE-28669",
+  "jdk": "11",
+  "resource_class": "socket",
+  "melt_bench_commit": "2c2c429 (MELT_socket clone of MELT_bench, branch socket-exp)",
+  "dist": {
+    "url": "https://archive.apache.org/dist/hbase/2.6.0/hbase-2.6.0-hadoop3-bin.tar.gz",
+    "dir": "hbase-2.6.0-hadoop3",
+    "alg": "sha512",
+    "sha": "108fa9942a6167cdb3e422ff2cbe46ae1fd5141d8d0a4de16fb161222ab20e64efe63dc2812a707c3f256714d28ae2e8aabe80fe81bdd6ffc32fc76508dea746"
+  },
+  "source": {
+    "url": "https://archive.apache.org/dist/hbase/2.6.0/hbase-2.6.0-src.tar.gz",
+    "checksum_alg": "sha512",
+    "checksum_url_suffix": ".sha512"
+  },
+  "leak_files": [
+    "hbase-server/src/main/java/org/apache/hadoop/hbase/replication/regionserver/RecoveredReplicationSource.java",
+    "hbase-server/src/main/java/org/apache/hadoop/hbase/replication/HBaseReplicationEndpoint.java"
+  ],
+  "leak_fd_kind": "socket",
+  "run": {
+    "sessions": 1,
+    "max_triggers": 300,
+    "fd_limit": 1024,
+    "measure_cmdline_contains": null
+  },
+  "upstream_source_page": "https://github.com/apache/hbase/tree/rel/2.6.0",
+  "arodnap": {
+    "jdk": "17",
+    "module_build": {
+      "fetch_jars": [
+        {
+          "maven": "com.google.code.findbugs:annotations:3.0.1",
+          "sha1": "fc019a2216218990d64dfe756e7aa20f0069dea2"
+        }
+      ],
+      "cp_back": [
+        "lib_dist/hbase-shaded-client-*.jar",
+        "lib_dist/hbase-shaded-mapreduce-*.jar"
+      ]
+    }
+  }
+}
