@@ -1,0 +1,30 @@
+{
+  "num": 53,
+  "name": "53_Flume_5",
+  "issue": "FLUME-2208",
+  "jdk": "11",
+  "resource_class": "socket",
+  "melt_bench_commit": "2c2c429 (MELT_socket clone of MELT_bench, branch socket-exp)",
+  "dist": {
+    "url": "https://archive.apache.org/dist/flume/1.4.0/apache-flume-1.4.0-bin.tar.gz",
+    "dir": "apache-flume-1.4.0-bin",
+    "alg": "sha1",
+    "sha": "4a23ae9c5f377b3121d7b46dfb1df5137e9dc151"
+  },
+  "source": {
+    "url": "https://archive.apache.org/dist/flume/1.4.0/apache-flume-1.4.0-src.tar.gz",
+    "checksum_alg": "sha1",
+    "checksum_url_suffix": ".sha1"
+  },
+  "leak_files": [
+    "flume-ng-core/src/main/java/org/apache/flume/instrumentation/http/HTTPMetricsServer.java"
+  ],
+  "leak_fd_kind": "socket",
+  "run": {
+    "sessions": 1,
+    "max_triggers": 16000,
+    "fd_limit": 1024,
+    "measure_cmdline_contains": null
+  },
+  "upstream_source_page": "https://github.com/apache/flume/tree/release-1.4.0"
+}

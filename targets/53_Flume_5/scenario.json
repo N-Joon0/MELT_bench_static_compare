@@ -1,0 +1,11 @@
+{
+  "name": "53_Flume_5",
+  "issue_id": "FLUME-2208 (Flume 1.4.0 HTTPMetricsServer uses the Jetty 6 bio SocketConnector: every HTTP/1.0 poll of /metrics leaves its accepted socket open, fixed 1.5.0)",
+  "port": 34545,
+  "health": {"kind": "tcp", "port": 34545},
+  "boot_script": "boot.sh",
+  "process_match": ["org.apache.flume.node.Application"],
+  "triggers_file": "triggers.json",
+  "boot_timeout": 120,
+  "check_wait": 60
+}

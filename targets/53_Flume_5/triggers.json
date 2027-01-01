@@ -1,0 +1,17 @@
+{
+ "_comment": "53_Flume_5 (FLUME-2208): one trigger = one HTTP/1.0 GET of the Flume HTTP monitoring server (Jetty 6 bio SocketConnector of HTTPMetricsServer, port 34545) as a raw socket client; every HTTP/1.0 request leaves its accepted socket open (HTTP/1.1 requests do not leak). USER DECISION 2026-12-29 (S16 #1 option C, then adopted): path / (landing page, static text) instead of /metrics: /metrics runs JMXPollUtil.getAllMBeans + Gson per poll, so at the shipped -Xmx20m a young GC (Cleaner) reclaimed the leaked sockets every ~24 polls; with / about 880 polls fit in one GC interval. Old trigger: triggers_metrics_path_2026-12-27.json.bak.",
+ "triggers": [
+  {
+   "id": "leak_root_http10",
+   "group": "leak",
+   "adapter": "sidecar_py",
+   "timeout_s": 30,
+   "events_per_trigger": 1,
+   "spec": {
+    "module": "driver/http10_poll.py",
+    "port": 34545,
+    "path": "/"
+   }
+  }
+ ]
+}

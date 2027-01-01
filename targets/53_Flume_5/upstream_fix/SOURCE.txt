@@ -1,0 +1,15 @@
+53_Flume_5 upstream-fix oracle (FLUME-2208, "Jetty's default SocketSelector leaks File descriptors")
+Fix commit: apache/flume 02fc1a8cf436dbc9327e96d21452b826978479f8 (Mike Percy, 2013-10-08), fix version 1.5.0.
+  Downloaded 2026-12-29 from https://github.com/apache/flume/commit/02fc1a8.patch (download pre-approved by the user for the remaining socket scenarios) -> fix_full.patch.
+Base source: apache-flume-1.4.0-src.tar.gz (sha1 1bb7c272632c0bd8b2ec3ead6636f3f88fa5ac80, equal to the published .sha1; scenario_candidate/work/round_11/R11-14/dl/);
+  its HTTPMetricsServer.java is identical to tag release-1.4.0 on GitHub.
+Applied: the HTTPMetricsServer.java part of the commit only (fix.patch, applies cleanly): Server(port) with the default bio SocketConnector -> SelectChannelConnector (reuseAddress, port).
+  The HTTPSource.java hunks do not apply to 1.4.0 (1.4.0 HTTPSource has no SSL branch yet) and HTTPSource is not on the leak path of this scenario (netcat source), so they are left out.
+Build: JDK 11 javac -g --release 7 against lib/*, 4 classes (HTTPMetricsServer, $1, $HTTPMetricsHandler, $HTTPMetricsHandler$1) put into a COPY of lib/flume-ng-core-1.4.0.jar
+  -> flume-ng-core-1.4.0.fixed.jar (md5 a3166e1eac72645baba7312498b167c1); original md5 94bf94b4e501c09f21f7b5124b2985bb. HTTPMetricsServer.java = patched source.
+Trigger: leak_root_http10 (HTTP/1.0 GET /, user decision 2026-12-29). Baselines 2026-12-29 r1-r5 onset 7662/7663/7649/7691/3941 -> budget 1.5 x 7691 = 11537, no early stop.
+PASS 2026-12-29: results/tuned_leak_53_Flume_5_2026-12-29_s1_oracle_flume2208, 11537/11537 status 200, fd 135 -> 135 (max 136), 0 EMFILE; baselines r1-r5 onset 7662/7663/7649/7691/3941; original jar md5 restored.
+
+SC (MELT_bench_static_compare): fix.patch is copied unchanged from the MELT_bench socket scenario (MELT_socket clone 2c2c429, scenarios/53_Flume_5/upstream_fix). `sc.py oracle 53_Flume_5`
+applies it to the pristine source of the bug version (src/53_Flume_5), compiles the changed files with sc_build.py (javac --release of the shipped classes) and swaps the classes
+into the run tree (/work), then sends the leak trigger budget_triggers times (results/53_Flume_5/reference.json). The class copies and swap instructions of MELT_bench are not used here.
