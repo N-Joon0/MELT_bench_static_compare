@@ -4,7 +4,8 @@ Started by `sc.py exhaust` after boot.sh. Needs only python3 and the container's
 
   python3 -I /sc/sc_exhaust.py --run NAME [--max-triggers N] [--sessions S] [--fd-limit 1024] [--no-stop-on-emfile] [--max-seconds T]
 
-Trigger kinds (triggers.json "adapter"): http (urllib), exec (command run in this container), sidecar_java (a client JVM per session with the driver in /scenario/driver).
+Trigger kinds (triggers.json "adapter"): http (urllib), exec (command run in this container), sidecar_java (a client JVM per session with the driver in /scenario/driver),
+sidecar_py (a Python client module of /scenario/driver, one instance per session), file (file operations under /work or /logs).
 Criterion (--criterion):
   real     (used by sc.py since 2026-12-22, user decision: the same EMFILE rule as MELT_bench tuned_leak) only a real EMFILE ends the run: a note of the
            patched JDK or an EMFILE line in a log. A measured server JVM must load the patched libjava (checked at start, exit 4 otherwise).
@@ -25,11 +26,13 @@ how far G1 grows the heap after start-up).
 Output in /logs/exhaust/<run>/: result.json (summary), fd_series.csv (time, triggers completed, fds of each measured process), failures.log (first failed triggers).
 Measured processes: command lines containing a scenario.json "process_match" string and (when recipe run.measure_cmdline_contains is set) that substring; command lines
 containing run.exclude_cmdline_contains (client instances of the pristine distribution) or this script or SidecarRunner are never measured.
+With scenario.json "process_match_regex": true (opt-in, 2027-01-01: 78_HBase_5, 85_Storm_4) the process_match strings are regular expressions (re.search), as in MELT_bench.
 """
 import argparse
 import csv
 import glob
 import hashlib
+import importlib.util
 import json
 import os
 import re
@@ -40,6 +43,7 @@ import subprocess
 import sys
 import threading
 import time
+import types
 import http.client
 import urllib.error
 import urllib.parse
@@ -69,11 +73,12 @@ def server_pids(sc, rec):
     need = (rec.get("run") or {}).get("measure_cmdline_contains")
     excl = ["sc_exhaust.py", "SidecarRunner", "pgrep"] + list((rec.get("run") or {}).get("exclude_cmdline_contains") or [])
     me = os.getpid()
+    hit = (lambda p, cl: re.search(p, cl) is not None) if sc.get("process_match_regex") else (lambda p, cl: p in cl)
     pids = []
     for pid, cl in cmdlines().items():
         if pid == me or not cl or any(e in cl for e in excl):
             continue
-        if any(p in cl for p in pats) and (not need or need in cl):
+        if any(hit(p, cl) for p in pats) and (not need or need in cl):
             pids.append(pid)
     return sorted(pids)
 
@@ -324,7 +329,92 @@ class SidecarJavaAdapter:
             self.proc = None
 
 
-ADAPTERS = {"http": HttpAdapter, "exec": ExecAdapter, "sidecar_java": SidecarJavaAdapter}
+class SidecarPyAdapter:
+    """The trigger is sent by a Python client of the target (/scenario/<spec.module>, class Client), kept alive for the session. Port of MELT_bench
+    scripts/gen/adapters/sidecar_py.py: the client gets the same ctx attributes and its send() returns {"status": ..., "nbytes": ...} or {"exc": ...}, so the
+    driver modules of MELT_bench are used unchanged. The module is loaded into this process (python3 -I: standard library only, no sibling imports)."""
+
+    def __init__(self, trig, sc, ctx):
+        spec = trig.get("spec") or {}
+        rel = spec.get("module")
+        if not rel:
+            raise ValueError("sidecar_py needs spec.module")
+        mspec = importlib.util.spec_from_file_location(f"sidecar_{os.path.basename(rel)[:-3]}_{ctx['session']}", os.path.join("/scenario", rel))
+        mod = importlib.util.module_from_spec(mspec)
+        mspec.loader.exec_module(mod)
+        self.client = mod.Client(types.SimpleNamespace(spec=spec, trigger=trig, host="127.0.0.1", port=int(ctx["port"]), timeout=float(trig.get("timeout_s", 30)),
+                                                       session=ctx["session"], name=ctx["name"], role="base", target_dir="/scenario"))
+        if hasattr(self.client, "setup"):
+            self.client.setup()
+
+    def send(self, unique):
+        r = self.client.send(unique)
+        if not isinstance(r, dict):
+            return "ok" if r else "HTTP500"
+        if r.get("exc"):
+            return f"exc {r['exc']}"
+        status = int(r.get("status", 500))
+        return "ok" if status < 400 else f"HTTP{status}"
+
+    def close(self):
+        if hasattr(self.client, "teardown"):
+            self.client.teardown()
+
+
+class FileAdapter:
+    """One trigger = file operations in a watched directory. Port of MELT_bench scripts/gen/adapters/file.py: spec {"root": "work" | "logs", "dir": ..., "ops": [write | append |
+    rename | delete]}; root work = /work, logs = /logs of this container. min_interval_s of the trigger = least time between two starts in a session, as for http."""
+
+    def __init__(self, trig, sc, ctx):
+        self.spec, self.ctx = trig.get("spec") or {}, ctx
+        if not self.spec.get("ops") or not self.spec.get("dir"):
+            raise ValueError("file needs spec.dir and spec.ops")
+        roots = {"work": "/work", "logs": "/logs"}
+        root = self.spec.get("root", "work")
+        if root not in roots:
+            raise ValueError(f"file adapter: unknown root {root!r}")
+        self.dir = os.path.normpath(f"{roots[root]}/{self.spec['dir']}")
+        if not (self.dir + "/").startswith(roots[root] + "/"):
+            raise ValueError("file adapter: dir leaves the root")
+        self.min_interval = float(trig.get("min_interval_s", 0))
+        self.last = 0.0
+        os.makedirs(self.dir, exist_ok=True)
+
+    def fmt(self, s, unique):
+        vals = {"unique": unique, "session": self.ctx["session"], "role": "base"}
+        return re.sub(r"\{(unique|session|role)\}", lambda m: str(vals[m.group(1)]), str(s))
+
+    def send(self, unique):
+        if self.min_interval:
+            wait = self.last + self.min_interval - time.time()
+            if wait > 0:
+                time.sleep(wait)
+            self.last = time.time()
+        for op in self.spec["ops"]:
+            path, kind = f"{self.dir}/{self.fmt(op['name'], unique)}", op["op"]
+            if kind == "write":                                  # written under a temporary name, then renamed: the watcher never sees half a file
+                n = int(op.get("bytes", 1024))
+                seed = self.fmt(op.get("text", "{unique}\n"), unique) or "x"
+                with open(f"{path}.tmp", "wb") as f:
+                    f.write((seed * (n // len(seed) + 1))[:n].encode())
+                os.chmod(f"{path}.tmp", 0o644)
+                os.replace(f"{path}.tmp", path)
+            elif kind == "append":
+                with open(path, "a") as f:
+                    f.write(self.fmt(op.get("text", "{unique}\n"), unique))
+            elif kind == "rename":
+                os.replace(path, f"{self.dir}/{self.fmt(op['to'], unique)}")
+            elif kind == "delete":
+                os.remove(path)
+            else:
+                raise ValueError(f"unknown file op {kind!r}")
+        return "ok"
+
+    def close(self):
+        pass
+
+
+ADAPTERS = {"http": HttpAdapter, "exec": ExecAdapter, "sidecar_java": SidecarJavaAdapter, "sidecar_py": SidecarPyAdapter, "file": FileAdapter}
 
 
 # ------------------------------------------------------------------ logs
