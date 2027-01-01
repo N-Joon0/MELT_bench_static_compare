@@ -1,0 +1,34 @@
+23_StarRocks upstream-fix oracle (socket exhaustion track, MELT_bench/docs/S15_socket_exhaustion.md)
+
+Fix: StarRocks/starrocks#73239 "[BugFix] Reuse HttpClient instances to fix FE FD leak" (stephen-shelby, 2026-05-18). main commit dd54a41bd0515cf229fe23e3df8c1f516ab51f39;
+backports branch-4.1 a4b520d7365e (#73410, first tag 4.1.1) and branch-4.0 51d1e13489d9 (#73411, first tag 4.0.11). There is NO fixed 3.5.x release: the
+branch-3.5 backport exists only as the unmerged mergify branch origin/mergify/bp/branch-3.5/pr-73239, commit 250f89f07f071eedff7d3bc3977186312ec291b2
+(parent f5dbba62c7d2 on branch-3.5; conflict in StreamLoader.java, a class that does not exist in 3.5.x). 3.5.21 (the scenario's version) is the last 3.5 tag
+and still has HttpClient.newHttpClient() per call in OAuth2Action.getToken.
+The fix makes OAuth2Action hold ONE static HttpClient (HTTP_CLIENT, connect timeout 5 s, HTTP/1.1) and adds a 10 s request timeout; getToken uses HTTP_CLIENT.
+fix.patch = `git diff f5dbba62c7 250f89f07f -- fe/fe-core/src/main/java/com/starrocks/http/rest/OAuth2Action.java` (the OAuth2Action hunk of the 3.5 backport,
+identical in content to the OAuth2Action hunk of main dd54a41bd0); fix_main_dd54a41bd0_full.patch = `git show dd54a41bd0` (whole main commit, also StreamLoader,
+which 3.5 lacks). Source: local blob:none clone MELT_bench_JLeaks/pilot/repos/StarRocks__starrocks (lazy fetch pre-approved by the user 2026-12-27).
+The OAuth2Action.java of f5dbba62c7 is byte-identical to tag 3.5.21 (checked), so fix.patch applies to 3.5.21 cleanly.
+
+Oracle kind: class backport into a COPY of the shipped jar.
+How built (2026-12-27): OAuth2Action.java from the 3.5.21 source archive (github archive/refs/tags/3.5.21.tar.gz, kept in the survey dir
+scenario_candidate/work/round_04/R04-39/dl/starrocks-src-3.5.21.tar.gz), fix.patch applied (patch -p1, clean), compiled with
+tools/jdk-emfile/jdk/17L/bin/javac -g --release 17 -proc:none against fe/lib/*. The shipped class is major version 61 (Java 17). Sanity check: the UNPATCHED
+source compiled the same way gives bytecode identical to the shipped class (javap -c -p, constant-pool indexes ignored). One generated class
+(com/starrocks/http/rest/OAuth2Action.class; the jar has no OAuth2Action$* classes) replaces its entry in a copy of fe/lib/starrocks-fe.jar (jar uf).
+javap: the fixed class has the static field HTTP_CLIENT built in <clinit> via HttpClient.newBuilder(), getToken does getstatic HTTP_CLIENT and no longer calls
+HttpClient.newHttpClient. No other jar of fe/ contains OAuth2Action (checked all jars under fe/).
+
+File to swap (relative to /root/project/MELT_bench):
+  scenarios/23_StarRocks/base/StarRocks-3.5.21-ubuntu-amd64/fe/lib/starrocks-fe.jar   original md5 a8f3e95723ab63ea755c20348b6ec399
+Fixed copy (built 2026-12-27, scratch of the session that built the scenario):
+  /tmp/claude-0/s/954407005479/scratchpad/sub_23_StarRocks/oracle/fixed_jar/starrocks-fe.jar   md5 e6742d2c72db82156a339ec3e88eccc1
+  class md5: shipped OAuth2Action.class a50653057a98210bb50c18e0b49255f1, fixed 72a3bf3a2ddbb4bf629a7a0db9b8191c
+Swap in place for the oracle run only, then restore the original and check its md5.
+PASS expectation: same trigger, ok/sent as in the baseline (callback pages "Failed Invalid JWS header ..." = getToken ran), eventpoll/eventfd flat (one
+selector pair of the static client), no EMFILE within the baseline's onset x many.
+
+SC (MELT_bench_static_compare): fix.patch is copied unchanged from the MELT_bench socket scenario (MELT_socket clone 2c2c429, scenarios/23_StarRocks/upstream_fix). `sc.py oracle 23_StarRocks`
+applies it to the pristine source of the bug version (src/23_StarRocks), compiles the changed files with sc_build.py (javac --release of the shipped classes) and swaps the classes
+into the run tree (/work), then sends the leak trigger budget_triggers times (results/23_StarRocks/reference.json). The class copies and swap instructions of MELT_bench are not used here.

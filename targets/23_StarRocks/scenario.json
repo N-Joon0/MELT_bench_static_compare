@@ -1,0 +1,13 @@
+{
+  "name": "23_StarRocks",
+  "issue_id": "StarRocks/starrocks#73239 (StarRocks 3.5.21 FE: OAuth2Action.getToken creates a new java.net.http.HttpClient per OAuth2 login callback GET /api/oauth2 and never closes it; fixed in 4.0.11 / 4.1.1, no fixed 3.5.x release)",
+  "port": 8030,
+  "health": {"kind": "tcp", "port": 9030},
+  "boot_script": "boot.sh",
+  "process_match": ["com.starrocks.StarRocksFE"],
+  "triggers_file": "triggers.json",
+  "prepare": "bash /scenario/prepare.sh",
+  "prepare_timeout": 240,
+  "boot_timeout": 240,
+  "check_wait": 120
+}

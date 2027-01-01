@@ -1,0 +1,31 @@
+{
+  "num": 23,
+  "name": "23_StarRocks",
+  "issue": "StarRocks/starrocks#73239",
+  "jdk": "17",
+  "resource_class": "socket",
+  "melt_bench_commit": "2c2c429 (MELT_socket clone of MELT_bench, branch socket-exp)",
+  "dist": {
+    "url": "https://releases.starrocks.io/starrocks/StarRocks-3.5.21-ubuntu-amd64.tar.gz",
+    "dir": "StarRocks-3.5.21-ubuntu-amd64",
+    "alg": "sha512",
+    "sha": "1baa0ade0c35583ac7ee8faed7bfd2c7434a754be1966777526ae77d7ab92f4a14ccbecc6ec4a9b15a5dc448509aef367f55d860ecfe50a0a6d71b51cf46dbe0"
+  },
+  "source": {
+    "url": "https://github.com/StarRocks/starrocks/archive/refs/tags/3.5.21.tar.gz"
+  },
+  "leak_files": [
+    "fe/fe-core/src/main/java/com/starrocks/http/rest/OAuth2Action.java"
+  ],
+  "leak_fd_kind": "socket",
+  "run": {
+    "sessions": 1,
+    "max_triggers": 700,
+    "fd_limit": 1024,
+    "measure_cmdline_contains": null
+  },
+  "swap_dirs": [
+    "StarRocks-3.5.21-ubuntu-amd64/fe/lib"
+  ],
+  "upstream_source_page": "https://github.com/StarRocks/starrocks/tree/3.5.21 (GitHub tag archive, no published checksum: sha256 pinned at the first fetch; dist sha512 computed, the vendor publishes md5 3d7c4a2c2bd870480cf364a8902dd128 only, which matches)"
+}

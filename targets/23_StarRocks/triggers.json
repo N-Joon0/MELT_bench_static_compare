@@ -1,0 +1,5 @@
+{"_comment": "23_StarRocks (StarRocks/starrocks#73239): one trigger = one OAuth2 login callback GET /api/oauth2?code=c<n>&state=<connection id> on the FE HTTP port for a pending OAuth2 login (user alice, client plugin authentication_oauth2_client) that the client holds open over the MySQL port 9030. OAuth2Action.getToken creates a new java.net.http.HttpClient per callback (epoll fd + eventfd of its selector until GC). Token endpoint = stand-in IdP of boot.sh (127.0.0.1:9100 in the container). status 410 = the callback did not find the login (leak path not reached).",
+ "triggers": [
+  {"id": "leak_oauth2_callback", "group": "leak", "adapter": "sidecar_py", "timeout_s": 30, "events_per_trigger": 1,
+   "spec": {"module": "driver/oauth_callback.py", "port": 8030, "mysql_port": 9030, "user": "alice", "renew_s": 240}}
+]}
