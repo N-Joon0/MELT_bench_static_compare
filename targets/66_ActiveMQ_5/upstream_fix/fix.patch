@@ -1,0 +1,466 @@
+AMQ-2440: 5.3.0 -> 5.3.1 difference of the four NIO / STOMP+NIO transport files (activemq-parent-5.3.0 and 5.3.1 source releases, archive.apache.org).
+--- a/activemq-core/src/main/java/org/apache/activemq/transport/nio/SelectorManager.java
++++ b/activemq-core/src/main/java/org/apache/activemq/transport/nio/SelectorManager.java
+@@ -20,8 +20,11 @@
+ import java.nio.channels.SocketChannel;
+ import java.util.LinkedList;
+ import java.util.concurrent.Executor;
+-import java.util.concurrent.Executors;
++import java.util.concurrent.ExecutorService;
++import java.util.concurrent.SynchronousQueue;
+ import java.util.concurrent.ThreadFactory;
++import java.util.concurrent.ThreadPoolExecutor;
++import java.util.concurrent.TimeUnit;
+ 
+ /**
+  * The SelectorManager will manage one Selector and the thread that checks the
+@@ -36,16 +39,20 @@
+ 
+     public static final SelectorManager SINGLETON = new SelectorManager();
+ 
+-    private Executor selectorExecutor = Executors.newCachedThreadPool(new ThreadFactory() {
+-        public Thread newThread(Runnable r) {
+-            Thread rc = new Thread(r);
+-            rc.setName("NIO Transport Thread");
+-            return rc;
+-        }
+-    });
++    private Executor selectorExecutor = createDefaultExecutor();
+     private Executor channelExecutor = selectorExecutor;
+     private LinkedList<SelectorWorker> freeWorkers = new LinkedList<SelectorWorker>();
+-    private int maxChannelsPerWorker = 64;
++    private int maxChannelsPerWorker = 1024;
++    
++    protected ExecutorService createDefaultExecutor() {
++        ThreadPoolExecutor rc = new ThreadPoolExecutor(0, Integer.MAX_VALUE, 10, TimeUnit.MILLISECONDS, new SynchronousQueue<Runnable>(), new ThreadFactory() {
++            public Thread newThread(Runnable runnable) {
++                return new Thread(runnable, "ActiveMQ NIO Worker");
++            }
++        });
++        // rc.allowCoreThreadTimeOut(true);
++        return rc;
++    }
+     
+     public static SelectorManager getInstance() {
+         return SINGLETON;
+@@ -61,15 +68,25 @@
+     public synchronized SelectorSelection register(SocketChannel socketChannel, Listener listener)
+         throws IOException {
+ 
+-        SelectorWorker worker = null;
+-        if (freeWorkers.size() > 0) {
+-            worker = freeWorkers.getFirst();
+-        } else {
+-            worker = new SelectorWorker(this);
+-            freeWorkers.addFirst(worker);
++        SelectorSelection selection = null;
++        while( selection == null ) {
++            if (freeWorkers.size() > 0) {
++                SelectorWorker worker = freeWorkers.getFirst();
++                if( worker.isReleased() ) {
++                    freeWorkers.remove(worker);
++                } else {
++                    worker.retain();
++                    selection = new SelectorSelection(worker, socketChannel, listener);
++                }
++                
++            } else {
++                // Worker starts /w retain count of 1
++                SelectorWorker worker = new SelectorWorker(this);
++                freeWorkers.addFirst(worker);
++                selection = new SelectorSelection(worker, socketChannel, listener);
++            }
+         }
+-
+-        SelectorSelection selection = new SelectorSelection(worker, socketChannel, listener);
++        
+         return selection;
+     }
+ 
+@@ -82,7 +99,7 @@
+     }
+ 
+     public synchronized void onWorkerNotFullEvent(SelectorWorker worker) {
+-        freeWorkers.add(worker);
++        freeWorkers.addFirst(worker);
+     }
+ 
+     public Executor getChannelExecutor() {
+--- a/activemq-core/src/main/java/org/apache/activemq/transport/nio/SelectorSelection.java
++++ b/activemq-core/src/main/java/org/apache/activemq/transport/nio/SelectorSelection.java
+@@ -16,9 +16,11 @@
+  */
+ package org.apache.activemq.transport.nio;
+ 
++import java.nio.channels.CancelledKeyException;
+ import java.nio.channels.ClosedChannelException;
+ import java.nio.channels.SelectionKey;
+ import java.nio.channels.SocketChannel;
++import java.util.concurrent.atomic.AtomicBoolean;
+ 
+ import org.apache.activemq.transport.nio.SelectorManager.Listener;
+ 
+@@ -28,23 +30,23 @@
+ public final class SelectorSelection {
+ 
+     private final SelectorWorker worker;
+-    private final SelectionKey key;
+     private final Listener listener;
+     private int interest;
++    private SelectionKey key;
++    private AtomicBoolean closed = new AtomicBoolean();
+ 
+-    public SelectorSelection(SelectorWorker worker, SocketChannel socketChannel, Listener listener) throws ClosedChannelException {
++    public SelectorSelection(final SelectorWorker worker, final SocketChannel socketChannel, Listener listener) throws ClosedChannelException {
+         this.worker = worker;
+         this.listener = listener;
+-        
+-        // Lock when mutating state of the selector
+-        worker.lock();
+-        
+-        try {
+-            this.key = socketChannel.register(worker.selector, 0, this);
+-            worker.incrementUseCounter();
+-        } finally {
+-            worker.unlock();
+-        }
++        worker.addIoTask(new Runnable() {
++            public void run() {
++                try {
++                    SelectorSelection.this.key = socketChannel.register(worker.selector, 0, SelectorSelection.this);
++                } catch (Exception e) {
++                    e.printStackTrace();
++                }
++            }
++        });
+     }
+ 
+     public void setInterestOps(int ops) {
+@@ -52,25 +54,39 @@
+     }
+ 
+     public void enable() {
+-        key.interestOps(interest);
+-        worker.selector.wakeup();
++        worker.addIoTask(new Runnable() {
++            public void run() {
++                try {
++                    key.interestOps(interest);
++                } catch (CancelledKeyException e) {
++                }
++            }
++        });        
+     }
+ 
+     public void disable() {
+-        if (key.isValid()) {
+-            key.interestOps(0);
+-        }
++        worker.addIoTask(new Runnable() {
++            public void run() {
++                try {
++                    key.interestOps(0);
++                } catch (CancelledKeyException e) {
++                }
++            }
++        });        
+     }
+ 
+     public void close() {
+-        worker.decrementUseCounter();
+-    	
+-        // Lock when mutating state of the selector
+-        worker.lock();
+-        try {
+-            key.cancel();
+-        } finally {
+-            worker.unlock();
++        // guard against multiple closes.
++        if( closed.compareAndSet(false, true) ) {
++            worker.addIoTask(new Runnable() {
++                public void run() {
++                    try {
++                        key.cancel();
++                    } catch (CancelledKeyException e) {
++                    }
++                    worker.release();
++                }
++            });        
+         }
+     }
+ 
+--- a/activemq-core/src/main/java/org/apache/activemq/transport/nio/SelectorWorker.java
++++ b/activemq-core/src/main/java/org/apache/activemq/transport/nio/SelectorWorker.java
+@@ -21,10 +21,8 @@
+ import java.nio.channels.Selector;
+ import java.util.Iterator;
+ import java.util.Set;
+-
++import java.util.concurrent.ConcurrentLinkedQueue;
+ import java.util.concurrent.atomic.AtomicInteger;
+-import java.util.concurrent.locks.ReadWriteLock;
+-import java.util.concurrent.locks.ReentrantReadWriteLock;
+ 
+ public class SelectorWorker implements Runnable {
+ 
+@@ -33,53 +31,69 @@
+     final SelectorManager manager;
+     final Selector selector;
+     final int id = NEXT_ID.getAndIncrement();
+-    final AtomicInteger useCounter = new AtomicInteger();
+     private final int maxChannelsPerWorker;
+-    private final ReadWriteLock selectorLock = new ReentrantReadWriteLock();
++
++    final AtomicInteger retainCounter = new AtomicInteger(1);
++    private final ConcurrentLinkedQueue<Runnable> ioTasks = new ConcurrentLinkedQueue<Runnable>();
+        
+     public SelectorWorker(SelectorManager manager) throws IOException {
+         this.manager = manager;
+         selector = Selector.open();
+         maxChannelsPerWorker = manager.getMaxChannelsPerWorker();
++        manager.getSelectorExecutor().execute(this);
+     }
+ 
+-    void incrementUseCounter() {
+-        int use = useCounter.getAndIncrement();
+-        if (use == 0) {
+-            manager.getSelectorExecutor().execute(this);
+-        } else if (use + 1 == maxChannelsPerWorker) {
++    void retain() {
++        if (retainCounter.incrementAndGet() == maxChannelsPerWorker) {
+             manager.onWorkerFullEvent(this);
+         }
+     }
+ 
+-    void decrementUseCounter() {
+-        int use = useCounter.getAndDecrement();
+-        if (use == 1) {
++    void release() {
++        int use = retainCounter.decrementAndGet();
++        if (use == 0) {
+             manager.onWorkerEmptyEvent(this);
+-        } else if (use == maxChannelsPerWorker) {
++        } else if (use == maxChannelsPerWorker - 1) {
+             manager.onWorkerNotFullEvent(this);
+         }
+     }
++    
++    boolean isReleased() {
++        return retainCounter.get()==0;
++    }
+ 
+-    boolean isRunning() {
+-        return useCounter.get() != 0;
++
++    public void addIoTask(Runnable work) {
++        ioTasks.add(work);
++        selector.wakeup();
+     }
++    
++    private void processIoTasks() {
++        Runnable task; 
++        while( (task= ioTasks.poll()) !=null ) {
++            try {
++                task.run();
++            } catch (Throwable e) {
++                e.printStackTrace();
++            }
++        }
++    }
++
++    
+ 
+     public void run() {
+ 
+         String origName = Thread.currentThread().getName();
+         try {
+             Thread.currentThread().setName("Selector Worker: " + id);
+-            while (isRunning()) {
+-                
+-                lockBarrier();       	
+-                int count = selector.select(10);
++            while (!isReleased()) {
++            	
++            	processIoTasks();
++            	
++            	int count = selector.select(10);
++            	
+                 if (count == 0) {
+                     continue;
+-                }
+-
+-                if (!isRunning()) {
+-                    return;
+                 }
+ 
+                 // Get a java.util.Set containing the SelectionKey objects
+@@ -92,7 +106,9 @@
+ 
+                     final SelectorSelection s = (SelectorSelection)key.attachment();
+                     try {
+-                        s.disable();
++                        if( key.isValid() ) {
++                            key.interestOps(0);
++                        }
+ 
+                         // Kick off another thread to find newly selected keys
+                         // while we process the
+@@ -115,11 +131,8 @@
+                 }
+ 
+             }
+-        } catch (IOException e) {
+-
+-            // Don't accept any more slections
+-            manager.onWorkerEmptyEvent(this);
+-
++        } catch (Throwable e) {         	
++            e.printStackTrace();
+             // Notify all the selections that the error occurred.
+             Set keys = selector.keys();
+             for (Iterator i = keys.iterator(); i.hasNext();) {
+@@ -127,24 +140,15 @@
+                 SelectorSelection s = (SelectorSelection)key.attachment();
+                 s.onError(e);
+             }
+-
+         } finally {
++            try {
++                manager.onWorkerEmptyEvent(this);
++                selector.close();
++            } catch (IOException ignore) {
++            	ignore.printStackTrace();
++            }
+             Thread.currentThread().setName(origName);
+         }
+     }
+ 
+-    private void lockBarrier() {
+-        selectorLock.writeLock().lock();
+-        selectorLock.writeLock().unlock();
+-	}
+-
+-    public void lock() {
+-        selectorLock.readLock().lock();
+-        selector.wakeup();
+-    }
+-
+-	public void unlock() {
+-	    selectorLock.readLock().unlock();
+-	}
+-	
+ }
+--- a/activemq-core/src/main/java/org/apache/activemq/transport/stomp/StompNIOTransport.java
++++ b/activemq-core/src/main/java/org/apache/activemq/transport/stomp/StompNIOTransport.java
+@@ -16,8 +16,9 @@
+  */
+ package org.apache.activemq.transport.stomp;
+ 
+-import java.io.DataInputStream;
++import java.io.ByteArrayInputStream;
+ import java.io.DataOutputStream;
++import java.io.EOFException;
+ import java.io.IOException;
+ import java.net.Socket;
+ import java.net.URI;
+@@ -30,11 +31,12 @@
+ 
+ import org.apache.activemq.command.Command;
+ import org.apache.activemq.transport.Transport;
+-import org.apache.activemq.transport.nio.NIOBufferedInputStream;
+ import org.apache.activemq.transport.nio.NIOOutputStream;
+ import org.apache.activemq.transport.nio.SelectorManager;
+ import org.apache.activemq.transport.nio.SelectorSelection;
+ import org.apache.activemq.transport.tcp.TcpTransport;
++import org.apache.activemq.util.ByteArrayOutputStream;
++import org.apache.activemq.util.ByteSequence;
+ import org.apache.activemq.util.IOExceptionSupport;
+ import org.apache.activemq.util.ServiceStopper;
+ import org.apache.activemq.wireformat.WireFormat;
+@@ -48,6 +50,10 @@
+ 
+     private SocketChannel channel;
+     private SelectorSelection selection;
++    
++    private ByteBuffer inputBuffer;
++    ByteArrayOutputStream currentCommand = new ByteArrayOutputStream();
++    int previousByte = -1;
+ 
+     public StompNIOTransport(WireFormat wireFormat, SocketFactory socketFactory, URI remoteLocation, URI localLocation) throws UnknownHostException, IOException {
+         super(wireFormat, socketFactory, remoteLocation, localLocation);
+@@ -76,19 +82,54 @@
+             }
+         });
+ 
++        inputBuffer = ByteBuffer.allocate(8 * 1024);
+         this.dataOut = new DataOutputStream(new NIOOutputStream(channel, 8 * 1024));
+     }
+-
++    
+     private void serviceRead() {
+         try {
+-            DataInputStream in = new DataInputStream(new NIOBufferedInputStream(channel, 8 * 1024));
+-            while (true) {
+-                Object command = wireFormat.unmarshal(in);
+-                doConsume((Command)command);
+-            }
+-
++            
++           while (true) {
++               // read channel
++               int readSize = channel.read(inputBuffer);
++               // channel is closed, cleanup
++               if (readSize == -1) {
++                   onException(new EOFException());
++                   selection.close();
++                   break;
++               }
++               // nothing more to read, break
++               if (readSize == 0) {
++                   break;
++               }
++               
++               inputBuffer.flip();
++               
++               int b;
++               ByteArrayInputStream input = new ByteArrayInputStream(inputBuffer.array());
++               
++               int i = 0;
++               while(i++ < readSize) {
++                   b = input.read();
++                   // skip repeating nulls
++                   if (previousByte == 0 && b == 0) {
++                       continue;
++                   }
++                   currentCommand.write(b);
++                   // end of command reached, unmarshal
++                   if (b == 0) {
++                       Object command = wireFormat.unmarshal(new ByteSequence(currentCommand.toByteArray()));
++                       doConsume((Command)command);
++                       currentCommand.reset();
++                   }
++                   previousByte = b;
++               }
++               // clear the buffer
++               inputBuffer.clear();
++               
++           }
+         } catch (IOException e) {
+-            onException(e);
++            onException(e);  
+         } catch (Throwable e) {
+             onException(IOExceptionSupport.create(e));
+         }
+@@ -101,7 +142,11 @@
+     }
+ 
+     protected void doStop(ServiceStopper stopper) throws Exception {
+-        selection.disable();
++        try {
++            selection.close();
++        } catch (Exception e) {
++        	e.printStackTrace();
++        }
+         super.doStop(stopper);
+     }
+ }

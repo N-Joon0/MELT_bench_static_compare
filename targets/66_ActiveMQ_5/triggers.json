@@ -1,0 +1,5 @@
+{"_comment": "66_ActiveMQ_5: one trigger = one raw STOMP client on the stomp+nio port 61613: CONNECT, wait for CONNECTED, then drop the connection with a reset (SO_LINGER 0). Each connection registers a new SelectorWorker whose selector is never closed: 1 epoll + 2 wakeup pipes + 1 socket per trigger. The leaked fds are selector fds. Nothing references these selectors, so RM cannot find them even with -Drm.selector.reclaim=true (targets.json rm_coverage_reason); that option is not used in any MELT condition, see docs/S6_multiprocess_scenarios.md P1.",
+ "triggers": [
+  {"id": "leak_stomp_drop", "group": "leak", "adapter": "sidecar_py", "timeout_s": 30, "events_per_trigger": 1,
+   "spec": {"module": "driver/stomp_drop.py", "port": 61613}}
+]}

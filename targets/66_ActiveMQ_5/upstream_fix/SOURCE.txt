@@ -1,0 +1,14 @@
+66_ActiveMQ_5 upstream fix (AMQ-2440, stomp+nio rework; fix versions 5.3.1 and 5.4.0)
+
+MELT_bench used the whole 5.3.1 release for its oracle (MELT_socket clone 2c2c429, scenarios/66_ActiveMQ_5/upstream_fix/SOURCE.txt) and has no patch for the 5.3.0 source.
+SC needs a source patch, so fix.patch was made here (2027-01-01) as the 5.3.0 -> 5.3.1 difference of the four files of the leak path and nothing else:
+  activemq-core/src/main/java/org/apache/activemq/transport/nio/{SelectorManager,SelectorSelection,SelectorWorker}.java and transport/stomp/StompNIOTransport.java
+Leak fix in it: SelectorWorker.run closes its selector when it ends, SelectorSelection.close releases the worker once, StompNIOTransport.doStop and the end-of-stream branch close the selection.
+The other changes of these files (io task queue instead of the lock, STOMP frame parsing) are part of the same rework and were not separated.
+Sources:
+  5.3.0  https://archive.apache.org/dist/activemq/apache-activemq/5.3.0/activemq-parent-5.3.0-source-release.tar.gz  sha1 f4be4a6a7e2494ea114cc83ae80e3b31d292db38 (published)
+  5.3.1  https://archive.apache.org/dist/activemq/apache-activemq/5.3.1/activemq-parent-5.3.1-source-release.tar.gz  sha1 89b76572aaf5850d4bdebf69639d7ee27e90c737 (equal to the published .sha1;
+         sha256 3bcd43e89175dcf5fe13c3c77d40eeb5905443e4c1670630ae1e9f0958b77326), downloaded 2027-01-01 with the user's approval
+
+SC (MELT_bench_static_compare): `sc.py oracle 66_ActiveMQ_5` applies fix.patch to the pristine 5.3.0 source (src/66_ActiveMQ_5), compiles the changed files with sc_build.py (javac --release of the
+shipped classes) and swaps the classes into the run tree (/work), then sends the leak trigger budget_triggers times (results/66_ActiveMQ_5/reference.json).

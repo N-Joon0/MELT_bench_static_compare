@@ -1,0 +1,36 @@
+{
+  "num": 66,
+  "name": "66_ActiveMQ_5",
+  "issue": "AMQ-2440",
+  "jdk": "11",
+  "resource_class": "socket",
+  "melt_bench_commit": "2c2c429 (MELT_socket clone of MELT_bench, branch socket-exp)",
+  "dist": {
+    "url": "https://archive.apache.org/dist/activemq/apache-activemq/5.3.0/apache-activemq-5.3.0-bin.tar.gz",
+    "dir": "apache-activemq-5.3.0",
+    "alg": "sha1",
+    "sha": "750abb2bf40f930818b904ec21041f15e78bd5f7"
+  },
+  "swap_dirs": [
+    "apache-activemq-5.3.0/lib"
+  ],
+  "source": {
+    "url": "https://archive.apache.org/dist/activemq/apache-activemq/5.3.0/activemq-parent-5.3.0-source-release.tar.gz",
+    "checksum_alg": "sha1",
+    "checksum_url_suffix": ".sha1"
+  },
+  "leak_files": [
+    "activemq-core/src/main/java/org/apache/activemq/transport/nio/SelectorWorker.java",
+    "activemq-core/src/main/java/org/apache/activemq/transport/nio/SelectorManager.java",
+    "activemq-core/src/main/java/org/apache/activemq/transport/nio/SelectorSelection.java",
+    "activemq-core/src/main/java/org/apache/activemq/transport/stomp/StompNIOTransport.java"
+  ],
+  "leak_fd_kind": "socket",
+  "run": {
+    "sessions": 1,
+    "max_triggers": 500,
+    "fd_limit": 1024,
+    "measure_cmdline_contains": null
+  },
+  "upstream_source_page": "https://github.com/apache/activemq/tree/activemq-5.3.0"
+}

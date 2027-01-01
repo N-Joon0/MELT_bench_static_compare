@@ -1,0 +1,11 @@
+{
+  "name": "66_ActiveMQ_5",
+  "issue_id": "ActiveMQ 5.3.0 stomp+nio SelectorWorker never closes its selector (lead R13-10)",
+  "port": 61613,
+  "health": {"kind": "tcp", "port": 61613},
+  "boot_script": "boot.sh",
+  "process_match": ["melt.node=amq"],
+  "triggers_file": "triggers.json",
+  "boot_timeout": 180,
+  "check_wait": 60
+}
