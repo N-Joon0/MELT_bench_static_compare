@@ -1,0 +1,31 @@
+{
+  "num": 33,
+  "name": "33_AKHQ",
+  "issue": "tchiotludo/akhq#43",
+  "jdk": "11",
+  "resource_class": "socket",
+  "melt_bench_commit": "2c2c429 (MELT_socket clone of MELT_bench, branch socket-exp)",
+  "dist": {
+    "url": "https://github.com/tchiotludo/akhq/releases/download/0.5.1/kafkahq.jar",
+    "dir": "kafkahq.jar",
+    "alg": "sha512",
+    "sha": "1757e659a06d81b1a2cb182d84e5f8646e9c6e07e09c5b4db401e0edcbb84476a0b2a65a8c5bd8d2fac0bd3a9c8f8887bf553fbf69fb5aad39415320f59c03b9"
+  },
+  "source": {
+    "url": "https://github.com/tchiotludo/akhq/archive/refs/tags/0.5.1.tar.gz"
+  },
+  "leak_files": [
+    "src/main/java/org/kafkahq/repositories/RecordRepository.java",
+    "src/main/java/org/kafkahq/repositories/ConsumerGroupRepository.java",
+    "src/main/java/org/kafkahq/modules/KafkaWrapper.java"
+  ],
+  "leak_fd_kind": "socket",
+  "run": {
+    "sessions": 1,
+    "max_triggers": 600,
+    "fd_limit": 1024,
+    "measure_cmdline_contains": null
+  },
+  "flat_jar": true,
+  "upstream_source_page": "https://github.com/tchiotludo/akhq/tree/0.5.1 (GitHub tag archive, no published checksum: sha256 e38724909e16145982e7e38ea9bfa1e7eb1cbea47a4597892c65fe3a0953ed5e, downloaded 2027-01-01)"
+}

@@ -1,0 +1,113 @@
+tchiotludo/akhq 7f054a200d (#43): KafkaWrapper and ConsumerGroupRepository hunks unchanged, RecordRepository and ErrorController against the delombok output of fetch.sh.
+diff --git a/src/main/java/org/kafkahq/modules/KafkaWrapper.java b/src/main/java/org/kafkahq/modules/KafkaWrapper.java
+index 3612cd02eb..6bfe8da0ab 100644
+--- a/src/main/java/org/kafkahq/modules/KafkaWrapper.java
++++ b/src/main/java/org/kafkahq/modules/KafkaWrapper.java
+@@ -105,21 +105,23 @@ public Map<String, List<Partition.Offsets>> describeTopicsOffsets(List<String> t
+                         .collect(Collectors.toList());
+ 
+                     KafkaConsumer<byte[], byte[]> consumer = kafkaModule.getConsumer(clusterId);
+-                        Map<TopicPartition, Long> begins = consumer.beginningOffsets(collect);
+-                        Map<TopicPartition, Long> ends = consumer.endOffsets(collect);
+-
+-                        return begins.entrySet().stream()
+-                            .collect(groupingBy(
+-                                o -> o.getKey().topic(),
+-                                mapping(begin ->
+-                                        new Partition.Offsets(
+-                                            begin.getKey().partition(),
+-                                            begin.getValue(),
+-                                            ends.get(begin.getKey())
+-                                        ),
+-                                    toList()
+-                                )
+-                            ));
++                    Map<TopicPartition, Long> begins = consumer.beginningOffsets(collect);
++                    Map<TopicPartition, Long> ends = consumer.endOffsets(collect);
++                    consumer.close();
++
++                    return begins.entrySet().stream()
++                        .collect(groupingBy(
++                            o -> o.getKey().topic(),
++                            mapping(
++                                begin ->
++                                    new Partition.Offsets(
++                                        begin.getKey().partition(),
++                                        begin.getValue(),
++                                        ends.get(begin.getKey())
++                                    ),
++                                toList()
++                            )
++                        ));
+                 },
+                 "Describe Topics Offsets {}",
+                 topics
+diff --git a/src/main/java/org/kafkahq/repositories/ConsumerGroupRepository.java b/src/main/java/org/kafkahq/repositories/ConsumerGroupRepository.java
+index bfefb23437..f4cae07aab 100644
+--- a/src/main/java/org/kafkahq/repositories/ConsumerGroupRepository.java
++++ b/src/main/java/org/kafkahq/repositories/ConsumerGroupRepository.java
+@@ -98,6 +98,7 @@ public void updateOffsets(String clusterId, String name, Map<org.kafkahq.models.
+             .collect(Collectors.toMap(Map.Entry::getKey, Map.Entry::getValue));
+ 
+         consumer.commitSync(offsets);
++        consumer.close();
+     }
+ 
+     public void delete(String clusterId, String name) throws ExecutionException, InterruptedException {
+--- a/src/main/java/org/kafkahq/controllers/ErrorController.java
++++ b/src/main/java/org/kafkahq/controllers/ErrorController.java
+@@ -34,6 +34,7 @@
+ 
+     @Error(global = true)
+     public HttpResponse error(HttpRequest request, Throwable e) {
++        log.error(e.getMessage(), e);
+         if (isHtml(request)) {
+             StringWriter stringWriter = new StringWriter();
+             e.printStackTrace(new PrintWriter(stringWriter));
+--- a/src/main/java/org/kafkahq/repositories/RecordRepository.java
++++ b/src/main/java/org/kafkahq/repositories/RecordRepository.java
+@@ -62,6 +62,7 @@
+                 list.add(newRecord(record, options));
+             }
+         }
++        consumer.close();
+         return list;
+     }
+ 
+@@ -70,7 +71,9 @@
+             Map<TopicPartition, Long> map = new HashMap<>();
+             KafkaConsumer<byte[], byte[]> consumer = this.kafkaModule.getConsumer(clusterId);
+             partitions.forEach(partition -> map.put(new TopicPartition(partition.getTopic(), partition.getPartition()), timestamp));
+-            return consumer.offsetsForTimes(map).entrySet().stream().map(r -> r.getValue() != null ? new TimeOffset(r.getKey().topic(), r.getKey().partition(), r.getValue().offset()) : null).filter(Objects::nonNull).collect(Collectors.toList());
++            List<TimeOffset> collect = consumer.offsetsForTimes(map).entrySet().stream().map(r -> r.getValue() != null ? new TimeOffset(r.getKey().topic(), r.getKey().partition(), r.getValue().offset()) : null).filter(Objects::nonNull).collect(Collectors.toList());
++            consumer.close();
++            return collect;
+         }, "Offsets for {} Timestamp {}", partitions, timestamp);
+     }
+ 
+@@ -145,7 +148,7 @@
+                 put(ConsumerConfig.MAX_POLL_RECORDS_CONFIG, String.valueOf(pollSizePerPartition));
+             }
+         });
+-        return topic.getPartitions().stream().map(partition -> getOffsetForSortNewest(consumer, partition, options, pollSizePerPartition).map(offset -> offset.withTopicPartition(new TopicPartition(partition.getTopic(), partition.getId())))).filter(Optional::isPresent).map(Optional::get).flatMap(topicPartitionOffset -> {
++        List<Record> collect = topic.getPartitions().stream().map(partition -> getOffsetForSortNewest(consumer, partition, options, pollSizePerPartition).map(offset -> offset.withTopicPartition(new TopicPartition(partition.getTopic(), partition.getId())))).filter(Optional::isPresent).map(Optional::get).flatMap(topicPartitionOffset -> {
+             consumer.assign(Collections.singleton(topicPartitionOffset.getTopicPartition()));
+             consumer.seek(topicPartitionOffset.getTopicPartition(), topicPartitionOffset.getBegin());
+             List<Record> list = new ArrayList<>();
+@@ -169,6 +172,8 @@
+             Collections.reverse(list);
+             return Stream.of(list);
+         }).flatMap(List::stream).collect(Collectors.toList());
++        consumer.close();
++        return collect;
+     }
+ 
+     private int pollSizePerPartition(Topic topic, Options options) {
+@@ -278,6 +283,7 @@
+             // end
+             if (searchEvent.emptyPoll == 666) {
+                 emitter.onComplete();
++                consumer.close();
+                 return searchEvent;
+             }
+             SearchEvent currentEvent = new SearchEvent(searchEvent);

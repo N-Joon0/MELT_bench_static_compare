@@ -1,0 +1,4 @@
+{"_comment": "33_AKHQ (tchiotludo/akhq#43): one trigger = GET /local/topic/t1 (topic data page): TopicController.home -> RecordRepository.consume -> consumeOldest creates a KafkaConsumer that is never closed. Topic t1 comes from prepare.sh.",
+ "triggers": [
+  {"id": "leak_topic_page", "group": "leak", "adapter": "http", "method": "GET", "endpoint": "/local/topic/t1", "events_per_trigger": 1}
+]}

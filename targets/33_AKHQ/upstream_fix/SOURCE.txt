@@ -1,0 +1,15 @@
+33_AKHQ upstream-fix oracle (socket exhaustion track, MELT_bench/docs/S15_socket_exhaustion.md)
+
+Fix: tchiotludo/akhq#43, commit 7f054a200d18f4dca39834a16bda690c98260202 "Fix too many open files" (2019-04-10; KafkaWrapper / RecordRepository / ConsumerGroupRepository
+close the consumers they create). fix.patch = https://github.com/tchiotludo/akhq/commit/7f054a200d.patch (downloads pre-approved by the user 2026-12-27).
+Commits 0.5.1..0.5.2 (GitHub compare): 3455cde873 gradle/kafka dependency update, 7f054a200d the fix, 345a758ea5 README, 799791146e example yml.
+
+Oracle kind: WHOLE RELEASE (single jar). The official release asset https://github.com/tchiotludo/akhq/releases/download/0.5.2/kafkahq.jar (36,742,579 bytes,
+md5 065b43152863160300d3100bdfb91707; no checksum published) is swapped in place of base/akhq/kafkahq.jar (the jar the baseline mode runs; orig md5
+97031837793879e217f77bef85969297) for the oracle run only, then the original is restored and its md5 checked.
+
+SC (MELT_bench_static_compare): SC swaps classes built from source, so fix.patch is the commit itself and not the 0.5.2 jar. RecordRepository and ErrorController use Lombok, which the javac
+call of SC does not run, so fetch.sh replaces them by their delombok output. fix.patch = the unchanged hunks of 7f054a200d for KafkaWrapper and ConsumerGroupRepository, and for the two delomboked files the
+difference between the delombok output before and after the commit (same statements, other formatting).
+`sc.py oracle 33_AKHQ` applies fix.patch to the source in src/33_AKHQ, compiles the changed files with sc_build.py, swaps the classes into the run tree (/work) and sends the leak trigger
+budget_triggers times (results/33_AKHQ/reference.json). The release swap of MELT_bench above is not used here.

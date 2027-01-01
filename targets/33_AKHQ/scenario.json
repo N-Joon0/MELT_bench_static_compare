@@ -1,0 +1,13 @@
+{
+  "name": "33_AKHQ",
+  "issue_id": "tchiotludo/akhq#43 (AKHQ 0.5.1, fixed 0.5.2)",
+  "port": 8080,
+  "health": {"kind": "tcp", "port": 8080},
+  "boot_script": "boot.sh",
+  "process_match": ["kafkahq.jar"],
+  "triggers_file": "triggers.json",
+  "prepare": "bash /scenario/prepare.sh",
+  "prepare_timeout": 180,
+  "boot_timeout": 240,
+  "check_wait": 90
+}
