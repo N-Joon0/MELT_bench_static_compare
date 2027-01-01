@@ -1,0 +1,11 @@
+85_Storm_4 upstream-fix oracle (socket exhaustion track, MELT_bench/docs/S15_socket_exhaustion.md)
+
+Fix: STORM-2732 "Close the eldest writer before removing it from WritersMap", commit 1275f80fc844e73ef4de9e028bf0fcf0f06bcded (2017-09-08, master; first tag v2.0.0, no 1.x
+release has it). fix.patch = `git show 1275f80fc8 -- '*/main/*'`, fix_full_with_test.patch = whole commit, from the local clone MELT_bench_JLeaks/pilot/repos/apache__storm
+(downloads pre-approved by the user 2026-12-27).
+
+SC (MELT_bench_static_compare): fix.patch here is NOT the upstream diff named above (3 of its 5 hunks fail on 1.2.4) but MELT_bench's hand application of it to 1.2.4,
+stormhdfs2732_applied_to_1.2.4.diff (MELT_socket clone 2c2c429, scenarios/85_Storm_4/upstream_fix), with the source root path in its two header lines and no other change: WritersMap closes the eldest
+writer before it drops it, and the timed rotation reports its error. `sc.py oracle 85_Storm_4`
+applies it to the pristine source of the bug version (src/85_Storm_4), compiles the changed files with sc_build.py (javac --release of the shipped classes) and swaps the classes
+into the run tree (/work), then sends the leak trigger budget_triggers times (results/85_Storm_4/reference.json). The class copies and swap instructions of MELT_bench are not used here.

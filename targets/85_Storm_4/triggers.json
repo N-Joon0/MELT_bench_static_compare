@@ -1,0 +1,5 @@
+{"_comment": "85_Storm_4 (STORM-2732): one trigger = drop one file with a new name into /work/trig; the topology's spout emits one tuple per new file name, the partitioner uses the name as writer key, so with 10 writers open (10 prefill keys from boot.sh) every new key evicts the eldest writer, which AbstractHdfsBolt.WritersMap drops without close(). The file is created directly (append op), not renamed from a temporary name, so the spout sees exactly one name per trigger.",
+ "triggers": [
+  {"id": "leak_new_partition_key", "group": "leak", "adapter": "file", "events_per_trigger": 1, "min_interval_s": 0.3,
+   "spec": {"root": "work", "dir": "trig", "ops": [{"op": "append", "name": "k{unique}", "text": "x\n"}]}}
+]}

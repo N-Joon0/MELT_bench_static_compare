@@ -1,0 +1,12 @@
+{
+  "name": "85_Storm_4",
+  "issue_id": "STORM-2732 (storm-hdfs 1.2.4, AbstractHdfsBolt.WritersMap, fixed 2.0.0)",
+  "port": 6700,
+  "health": {"kind": "tcp", "port": 6700},
+  "boot_script": "boot.sh",
+  "process_match": ["^/[^ ]*/java -server -Dlogging.sensitivity=S3 .*-Dlogfile.name=worker.log"],
+  "process_match_regex": true,
+  "triggers_file": "triggers.json",
+  "boot_timeout": 420,
+  "check_wait": 90
+}

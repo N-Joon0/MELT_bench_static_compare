@@ -1,0 +1,51 @@
+--- a/external/storm-hdfs/src/main/java/org/apache/storm/hdfs/bolt/AbstractHdfsBolt.java
++++ b/external/storm-hdfs/src/main/java/org/apache/storm/hdfs/bolt/AbstractHdfsBolt.java
+@@ -113,7 +113,7 @@
+             throw new IllegalStateException("File system URL must be specified.");
+         }
+ 
+-        writers = new WritersMap(this.maxOpenFiles);
++        writers = new WritersMap(this.maxOpenFiles, collector);
+ 
+         this.collector = collector;
+         this.fileNameFormat.prepare(conf, topologyContext);
+@@ -278,6 +278,7 @@
+                         try {
+                             rotateOutputFile(writer);
+                         } catch (IOException e) {
++                            AbstractHdfsBolt.this.collector.reportError(e);
+                             LOG.warn("IOException during scheduled file rotation.", e);
+                         }
+                     }
+@@ -312,15 +313,29 @@
+     static class WritersMap extends LinkedHashMap<String, Writer> {
+ 
+         final long maxWriters;
++        final OutputCollector collector;
+ 
+-        public WritersMap(long maxWriters) {
++        public WritersMap(long maxWriters, OutputCollector collector) {
+             super((int) maxWriters, 0.75f, true);
+             this.maxWriters = maxWriters;
++            this.collector = collector;
+         }
+ 
+         @Override
+         protected boolean removeEldestEntry(Map.Entry<String, Writer> eldest) {
+-            return this.size() > this.maxWriters;
++            if (this.size() > this.maxWriters) {
++                //The writer must be closed before removed from the map.
++                //If it failed, we might lose some data.
++                try {
++                    eldest.getValue().close();
++                } catch (IOException e) {
++                    collector.reportError(e);
++                    LOG.error("Failed to close the eldest Writer");
++                }
++                return true;
++            } else {
++                return false;
++            }
+         }
+     }
+ }
